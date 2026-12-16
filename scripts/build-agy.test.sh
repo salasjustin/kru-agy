@@ -1,0 +1,171 @@
+#!/bin/bash
+# tests for scripts/build-agy.sh: repeatable plugin tree, Antigravity-native reflect/text-fix/lead,
+# Gemini model tiers, YAML tool lists, named hooks.json, --no-hooks and --root staging, 24,000-byte
+# skill body gate, --check mutations, and antigravity plugin validate.
+# run: bash scripts/build-agy.test.sh
+set -u
+here=$(cd "$(dirname "$0")" && pwd)
+root=$(dirname "$here")
+build="$here/build-agy.sh"
+agy() { bash "$build" "$@"; }
+
+sandbox=$(cd "$(mktemp -d)" && pwd -P)
+trap 'rm -rf "$sandbox"' EXIT
+pass=0 fail=0
+report() {
+  if [ "$2" = true ]; then pass=$((pass + 1)); else
+    fail=$((fail + 1))
+    printf 'FAIL: %s\n  %s\n' "$1" "$3"
+  fi
+}
+check() { report "$1" "$( (eval "$2") && echo true || echo false)" "${3:-}"; }
+
+out="$sandbox/out"
+msg=$(agy "$out" 2>&1); c=$?
+want=$(ls "$root/skills" | wc -l | tr -d ' ')
+seats=$(ls "$root/agents" | wc -l | tr -d ' ')
+check "build exits 0 and writes plugin.json, hooks.json, skills and agents" '[ "$c" -eq 0 ] && [ -f "$out/plugin.json" ] && [ -f "$out/hooks.json" ] && [ -d "$out/skills" ] && [ -d "$out/agents" ]' "exit $c: $msg"
+check "build prints skill and seat counts and emits every seat" 'printf "%s" "$msg" | grep -q "($want skills, $seats seats)" && [ "$seats" -gt 0 ] && [ "$(ls "$out/agents" | wc -l | tr -d " ")" = "$seats" ]' "$msg"
+check "built tree passes --check" 'agy --check "$out" >/dev/null 2>&1'
+agy "$sandbox/second" >/dev/null 2>&1; c=$?
+check "a second build into a fresh folder is byte-identical" '[ "$c" -eq 0 ] && diff -r "$out" "$sandbox/second" >/dev/null' "exit $c: $(diff -rq "$out" "$sandbox/second" 2>&1 | head -3)"
+
+# plugin layout and skills
+check "plugin.json carries name, version, description and author matching VERSION" 'jq -e --arg v "$(tr -d "[:space:]" < "$root/VERSION")" ".name == \"kru\" and .version == \$v and (.description | length > 0) and (.author | length > 0)" "$out/plugin.json" >/dev/null'
+check "every skill is skills/<name>/SKILL.md one level deep" '[ "$(ls "$out/skills" | wc -l | tr -d " ")" = "$want" ] && for s in $(ls "$root/skills"); do [ -f "$out/skills/$s/SKILL.md" ] || exit 1; done && [ -z "$(find "$out/skills" -mindepth 3 -name SKILL.md)" ]'
+manual=$(grep -rl --include=SKILL.md '^disable-model-invocation: true' "$root/skills" | wc -l | tr -d ' ')
+check "manual-only skills keep disable-model-invocation: true" '[ "$(grep -l "^disable-model-invocation: true$" "$out"/skills/*/SKILL.md | wc -l | tr -d " ")" = "$manual" ] && grep -q "^disable-model-invocation: true$" "$out/skills/reflect/SKILL.md" && ! grep -q "disable-model-invocation" "$out/skills/lead/SKILL.md"'
+
+# Antigravity-native reflect, text-fix, lead and SOURCES.md
+check "reflect is Antigravity-native (full look-back workflow, invoke_subagent/run_workflow, no Claude-only stub)" 'grep -q "## Look back" "$out/skills/reflect/SKILL.md" && grep -q "invoke_subagent" "$out/skills/reflect/SKILL.md" && grep -q "run_workflow" "$out/skills/reflect/SKILL.md" && ! grep -q "needs a Claude Code session" "$out/skills/reflect/SKILL.md" && ! grep -q "claude -p" "$out/skills/reflect/SKILL.md"'
+check "text-fix is Antigravity-native (full four-pass workflow, no Claude-only stub)" 'grep -q "## Do" "$out/skills/text-fix/SKILL.md" && grep -q "comment-fix/SKILL.md" "$out/skills/text-fix/SKILL.md" && ! grep -q "needs a Claude Code session" "$out/skills/text-fix/SKILL.md"'
+check "lead uses Antigravity-native orchestration (invoke_subagent, run_workflow, research, update_steps, edit_file)" 'grep -q "your stack is Antigravity itself" "$out/skills/lead/SKILL.md" && grep -q "run_workflow" "$out/skills/lead/SKILL.md" && grep -q "update_steps" "$out/skills/lead/SKILL.md" && grep -q "TypeName: \"research\"" "$out/skills/lead/SKILL.md" && ! grep -q "your stack is Claude Code itself" "$out/skills/lead/SKILL.md"'
+check "SOURCES.md orchestration row names antigravity-guide, agy-customizations and run-workflow" 'grep -q "antigravity-guide" "$out/SOURCES.md" && grep -q "agy-customizations" "$out/SOURCES.md" && grep -q "run-workflow" "$out/SOURCES.md" && ! grep -q "claude-code-guide" "$out/SOURCES.md"'
+
+# seats
+seat_head() { sed -n '2,/^---$/p' "$1" | sed '$d'; }
+check "read-only seat has YAML tools list, subagent: true, mainAgent: false, pro tier, effort and cacheTtl" '[ "$(seat_head "$out/agents/code-reviewer.md" | grep -v "^description:")" = "$(printf "%s\n" "name: code-reviewer" "tools:" "  - read_file" "  - grep_files" "  - run_command" "  - read_url_content" "subagent: true" "mainAgent: false" "model: pro" "effort: high" "experimental:" "  cacheTtl: \"1h\"")" ]' "$(seat_head "$out/agents/code-reviewer.md" | grep -v '^description:')"
+check "seat without tools line omits tools so it keeps all tools" '! seat_head "$out/agents/react-ui-builder.md" | grep -q "^tools:" && seat_head "$out/agents/react-ui-builder.md" | grep -q "^subagent: true$" && seat_head "$out/agents/react-ui-builder.md" | grep -q "^mainAgent: false$"'
+check "every seat uses pro or flash tier and no Claude model id" '[ "$(grep -l "^subagent: true$" "$out"/agents/*.md | wc -l | tr -d " ")" = "$seats" ] && [ "$(grep -l "^mainAgent: false$" "$out"/agents/*.md | wc -l | tr -d " ")" = "$seats" ] && ! grep -q "^model: claude" "$out"/agents/*.md && [ "$(grep -h "^model: " "$out"/agents/*.md | grep -cE "^model: (pro|flash)$")" = "$seats" ]'
+opus=$(grep -l '^model: claude-opus' "$root"/agents/*.md | wc -l | tr -d ' ')
+light=$(grep -lE '^model: claude-(sonnet|haiku)' "$root"/agents/*.md | wc -l | tr -d ' ')
+check "opus seats map to pro and sonnet/haiku seats map to flash" '[ "$(grep -l "^model: pro$" "$out"/agents/*.md | wc -l | tr -d " ")" = "$opus" ] && [ "$(grep -l "^model: flash$" "$out"/agents/*.md | wc -l | tr -d " ")" = "$light" ]'
+
+# model and tool mapping edge cases on a temp source copy
+src="$sandbox/src"; mkdir -p "$src"
+(cd "$root" && git ls-files -z --cached --others --exclude-standard | tar --null -T - -cf -) | tar -C "$src" -xf -
+sed -i 's/^model: claude-opus-5-5$/model: claude-sonnet-5-5/' "$src/agents/stripe-specialist.md"
+sed -i 's/^model: .*/model: gemini-4-neon/' "$src/agents/paypal-specialist.md"
+sed -i '/^model: /d' "$src/agents/node-developer.md"
+sed -i 's/^model: .*/model: pro/' "$src/agents/python-developer.md"
+sed -i 's/^model: .*/model: haiku/' "$src/agents/zig-developer.md"
+sed -i 's/^model: .*/model: inherit/' "$src/agents/express-builder.md"
+sed -i '/^model:/a tools: Read, Write, Edit, Bash, Grep, Glob, Skill, WebSearch, WebFetch, Agent, NotebookEdit, mcp__x__y' "$src/agents/hono-builder.md"
+msg=$(bash "$src/scripts/build-agy.sh" "$sandbox/maps" 2>&1); c=$?
+mod() { sed -n 's/^model: //p' "$sandbox/maps/agents/$1.md"; }
+check "model tier mapping covers sonnet, haiku, unknown, absent and explicit tiers" '[ "$c" -eq 0 ] && [ "$(mod stripe-specialist)" = flash ] && [ "$(mod zig-developer)" = flash ] && [ "$(mod paypal-specialist)" = inherit ] && [ "$(mod node-developer)" = inherit ] && [ "$(mod python-developer)" = pro ] && [ "$(mod express-builder)" = inherit ] && [ "$(mod cloudflare-builder)" = pro ]' "exit $c: $msg"
+tools_of() { seat_head "$sandbox/maps/agents/$1.md" | sed -n '/^tools:/,/^[a-z]*:/p' | grep '^  - ' | sed 's/^  - //' | tr '\n' ' '; }
+check "seat tool names map cleanly and drop Glob, Skill and mcp__ tools" '[ "$(tools_of hono-builder)" = "read_file write_file edit_file run_command grep_files search_web read_url_content invoke_subagent notebook_edit " ]' "[$(tools_of hono-builder)]"
+check "mapped tree passes --check" 'bash "$src/scripts/build-agy.sh" --check "$sandbox/maps" >/dev/null 2>&1'
+
+# prose rewrites and support files
+check "backticked Claude tool names in prose become Antigravity tool names" '! grep -rq "\`Agent\`\|\`Bash\`\|\`Read\`\|\`WebFetch\`\|\`SendMessage\`\|\`TaskCreate\`\|\`TodoWrite\`\|\`Explore\`" "$out/skills/lead" "$out/agents" && grep -q "\`invoke_subagent\`" "$out/skills/lead/references/dispatch-brief.md" && grep -q "\`send_message\`" "$out/skills/lead/references/dispatch-brief.md"'
+check "Claude Code's own surface skills keep their own vocabulary" 'grep -q "\`Bash\`\|session_id" "$out/skills/claude-code-delegation/SKILL.md" && grep -q "removes \`Read\`" "$out/skills/go/reference/versions.md"'
+check "payload and dispatch field names rewritten and CLAUDE_PLUGIN_ROOT gone" '! grep -rq "CLAUDE_PLUGIN_ROOT" "$out/skills" "$out/agents" "$out/references" && ! grep -rqE "\b(tool_input|transcript_path|hook_event_name|stop_hook_active|subagent_type)\b" "$out/agents" "$out/references"'
+check "ROSTER.md uses Antigravity tier table, built-ins and SubagentStop note" 'grep -q "Antigravity takes three model tiers" "$out/ROSTER.md" && grep -q "Built-ins: \`research\`" "$out/ROSTER.md" && grep -q "log-return\.sh. is not wired" "$out/ROSTER.md" && ! grep -q "claude-opus-5-5" "$out/ROSTER.md"'
+check "support files and self-contained agy-adapter.sh are in tree with no codex files or tests" '[ -f "$out/references/routing.md" ] && [ -f "$out/ROSTER.md" ] && [ -f "$out/scripts/kru-store.sh" ] && [ -f "$out/hooks/agy-adapter.sh" ] && [ ! -e "$out/hooks/codex-adapter.sh" ] && [ -z "$(find "$out" -name "*.test.sh")" ]'
+
+# hooks.json
+hj="$out/hooks.json"
+check "hooks.json has named set kru with expected events" 'jq -e "keys == [\"kru\"] and (.kru | keys | sort) == [\"PostToolUse\",\"PreInvocation\",\"PreToolUse\",\"SessionStart\",\"Stop\"]" "$hj" >/dev/null'
+check "flat events have no matcher or inner hooks" 'jq -e "[.kru.SessionStart[], .kru.Stop[], .kru.PreInvocation[]] | all(.type == \"command\" and (has(\"matcher\") | not) and (has(\"hooks\") | not))" "$hj" >/dev/null && jq -e ".kru.SessionStart | length == 3" "$hj" >/dev/null'
+check "tool events carry matcher groups for invoke_subagent, run_command|read_file and write group" 'jq -e ".kru.PreToolUse | map(.matcher) == [\"*\", \"invoke_subagent\", \"write_to_file|write_file|replace_file_content|edit_file|notebook_edit|run_command\"]" "$hj" >/dev/null && jq -e ".kru.PostToolUse | map(.matcher) == [\"invoke_subagent\", \"run_command|read_file\"]" "$hj" >/dev/null'
+check "all 11 hook commands run through ./hooks/agy-adapter.sh" 'jq -e "[.. | .command? // empty] | length == 11 and all(test(\"^bash \\\"\\\\./hooks/agy-adapter\\\\.sh\\\" [A-Za-z]+ [a-z-]+( [a-z]+)* \\\"\\\\.\\\"\$\"))" "$hj" >/dev/null'
+
+# --no-hooks and --root staging mode
+staged="$sandbox/staged"
+msg=$(agy --no-hooks --root "$staged" "$staged" 2>&1); c=$?
+check "--no-hooks --root builds a hooks-free plugin with resolved paths and passes --check" '[ "$c" -eq 0 ] && [ -f "$staged/plugin.json" ] && [ ! -e "$staged/hooks.json" ] && [ ! -e "$staged/hooks" ] && ! grep -rq "<plugin-root>" "$staged/skills" "$staged/agents" && grep -q "$staged/references/routing.md" "$staged/skills/lead/SKILL.md" && agy --check "$staged" >/dev/null 2>&1' "exit $c: $msg"
+
+# 24,000-byte gate
+mkdir -p "$src/skills/zz-big"
+bigskill() {
+  { printf -- '---\nname: zz-big\ndescription: a skill for the size test\n---\n'; head -c $(($1 - 1)) /dev/zero | tr '\0' 'a'; echo; } > "$src/skills/zz-big/SKILL.md"
+}
+bigskill 24000
+msg=$(bash "$src/scripts/build-agy.sh" "$sandbox/big24" 2>&1); c=$?
+check "a skill body of exactly 24000 bytes builds" '[ "$c" -eq 0 ] && [ -f "$sandbox/big24/skills/zz-big/SKILL.md" ]' "exit $c: $msg"
+bigskill 24001
+msg=$(bash "$src/scripts/build-agy.sh" "$sandbox/big25" 2>&1); c=$?
+check "a skill body of 24001 bytes fails the build and leaves no tree" '[ "$c" -eq 1 ] && printf "%s" "$msg" | grep -qF "skills/zz-big/SKILL.md: body is 24001 bytes, over the 24000" && [ ! -e "$sandbox/big25" ]' "exit $c: $msg"
+sed -i 's/^OVER_CAP = .*/OVER_CAP = {"zz-big"}/' "$src/scripts/build-agy.sh"
+bash "$src/scripts/build-agy.sh" "$sandbox/warn" 2>"$sandbox/warn-stderr" >"$sandbox/warn-stdout"; c=$?
+check "a listed over-cap skill builds with warning on stderr only" '[ "$c" -eq 0 ] && [ "$(grep -c "^build-agy: warning: " "$sandbox/warn-stderr")" = 1 ] && ! grep -q "warning" "$sandbox/warn-stdout"' "exit $c"
+rm -rf "$src/skills/zz-big"
+cp "$build" "$src/scripts/build-agy.sh"
+sed -i 's/^OVER_CAP = .*/OVER_CAP = {"tdd"}/' "$src/scripts/build-agy.sh"
+msg=$(bash "$src/scripts/build-agy.sh" "$sandbox/stale" 2>&1); c=$?
+check "a listed skill that fits again fails the build" '[ "$c" -eq 1 ] && printf "%s" "$msg" | grep -q "remove .tdd. from OVER_CAP"' "exit $c: $msg"
+cp "$build" "$src/scripts/build-agy.sh"
+sed -i 's/^The SubagentStop hook (`hooks\/log-return.sh`) removes/The stop hook removes/' "$src/agents/dispatch-auditor.md"
+msg=$(bash "$src/scripts/build-agy.sh" "$sandbox/moved" 2>&1); c=$?
+check "a reworded passage missing upstream stops the build" '[ "$c" -eq 1 ] && printf "%s" "$msg" | grep -q "REWORDS has a passage the source no longer has"' "exit $c: $msg"
+rm -rf "$src"
+
+# --check mutations
+edit() { sed "$1" "$2" > "$sandbox/x" && cp "$sandbox/x" "$2"; }
+mutate() {
+  rm -rf "$sandbox/leak"; cp -R "$out" "$sandbox/leak"
+  (cd "$sandbox/leak" && eval "$3")
+  msg=$(agy --check "$sandbox/leak" 2>&1); c=$?
+  report "$1" "$([ "$c" -ne 0 ] && printf '%s' "$msg" | grep -qF -- "$2" && echo true || echo false)" "exit $c, wanted [$2] in: $msg"
+}
+mutate "non-Antigravity seat tool fails check" "agents/code-reviewer.md: tool 'Read' is not an Antigravity tool name" 'edit "s/^  - read_file\$/  - Read/" agents/code-reviewer.md'
+mutate "misspelled seat tool fails check" "tool 'run_comand' is not an Antigravity tool name" 'edit "s/^  - run_command\$/  - run_comand/" agents/code-reviewer.md'
+mutate "non-tier model fails check" "agents/code-reviewer.md: model 'claude-opus-5-5' is not pro, flash or inherit" 'edit "s/^model: pro\$/model: claude-opus-5-5/" agents/code-reviewer.md'
+mutate "wrong tier fails check" "agents/code-reviewer.md: model 'flash' is not the one the source's" 'edit "s/^model: pro\$/model: flash/" agents/code-reviewer.md'
+mutate "stubbed reflect fails check" "skills/reflect/SKILL.md: stubbed out instead of Antigravity-native" 'printf "\nThis pass needs a Claude Code session.\n" >> skills/reflect/SKILL.md'
+mutate "Claude tool name left in skill fails check" 'Claude Code tool name `Bash` left' 'printf "\nuse \`Bash\`\n" >> skills/lead/SKILL.md'
+mutate "subagent_type left in reference fails check" "subagent_type left" 'printf "\nset subagent_type\n" >> references/routing.md'
+mutate "CLAUDE_PLUGIN_ROOT left fails check" "CLAUDE_PLUGIN_ROOT left" 'printf "\n\${CLAUDE_PLUGIN_ROOT}/x\n" >> skills/lead/SKILL.md'
+mutate "missing agy-adapter.sh fails check" "hooks/agy-adapter.sh is not in the tree" 'rm hooks/agy-adapter.sh'
+mutate "SubagentStop entry fails check" "hooks.json kru: SubagentStop is not an Antigravity event" 'jq ".kru.SubagentStop = []" hooks.json > "$sandbox/x" && cp "$sandbox/x" hooks.json'
+
+# antigravity plugin validate stand-in
+mkdir -p "$sandbox/bin"
+fake() {
+  printf '#!/bin/bash\nprintf "%%s\\n" "$*" >> "%s/calls"\nprintf "%%s\\n" %q\nexit %s\n' "$sandbox" "$2" "$1" > "$sandbox/bin/agy"
+  chmod +x "$sandbox/bin/agy"
+}
+fake 0 '{"findings":[{"severity":"warning","message":"advisory"}]}'
+msg=$(PATH="$sandbox/bin:$PATH" agy --check "$out" 2>&1); c=$?
+check "validator with warnings only passes --check" '[ "$c" -eq 0 ] && grep -qxF "plugin validate $out --json" "$sandbox/calls" && printf "%s" "$msg" | grep -q "antigravity plugin validate: ok"' "exit $c [$msg]"
+fake 0 '{"findings":[{"severity":"error","message":"bad plugin"}]}'
+msg=$(PATH="$sandbox/bin:$PATH" agy --check "$out" 2>&1); c=$?
+check "validator reporting error fails --check even on exit 0" '[ "$c" -eq 1 ] && printf "%s" "$msg" | grep -q "antigravity plugin validate: exit 0"' "exit $c [$msg]"
+rm -f "$sandbox/bin/agy"
+
+# --install and fast path
+home="$sandbox/home"
+mkdir -p "$home/.gemini/config/plugins/other"
+printf 'keep\n' > "$home/.gemini/config/plugins/other/plugin.json"
+msg=$(agy --install "$home" 2>&1); c=$?
+plug="$home/.gemini/config/plugins/kru"
+check "install writes into <home>/.gemini/config/plugins/kru and leaves sibling plugins alone" '[ "$c" -eq 0 ] && [ -f "$plug/plugin.json" ] && [ -f "$plug/hooks.json" ] && [ "$(cat "$home/.gemini/config/plugins/other/plugin.json")" = keep ] && agy --check "$plug" >/dev/null 2>&1' "exit $c [$msg]"
+printf 'x' > "$plug/.sentinel"
+msg=$(agy --install "$home" 2>&1); c=$?
+check "second install at same version writes nothing" '[ "$c" -eq 0 ] && [ -f "$plug/.sentinel" ] && printf "%s" "$msg" | grep -q "already installed"' "exit $c [$msg]"
+agy --install "$home" --force >/dev/null 2>&1; c=$?
+check "--force rebuilds at same version" '[ "$c" -eq 0 ] && [ ! -e "$plug/.sentinel" ]' "exit $c"
+agy --install "$home" --no-hooks >/dev/null 2>&1; c=$?
+check "switching to --no-hooks rebuilds even at same version" '[ "$c" -eq 0 ] && [ ! -e "$plug/hooks.json" ] && [ ! -e "$plug/hooks" ] && agy --check "$plug" >/dev/null 2>&1' "exit $c"
+
+# flags and --verify
+agy --nope >/dev/null 2>&1; c=$?
+check "unknown flag exits 64" '[ "$c" -eq 64 ]' "exit $c"
+check "--help prints usage and HOME caveat" 'agy --help | grep -q "^usage:" && agy --help | grep -q "never"'
+msg=$(agy --verify 2>&1); c=$?
+check "--verify checks both standard and --no-hooks trees" '[ "$c" -eq 0 ] && [ "$(printf "%s\n" "$msg" | grep -c "^build-agy: ok (")" -eq 2 ]' "exit $c [$msg]"
+
+printf '%d passed, %d failed\n' "$pass" "$fail"
+[ "$fail" -eq 0 ]
