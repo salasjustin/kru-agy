@@ -5,7 +5,7 @@
 ```
 scripts/build-agy.sh <out-dir>                          build the plugin tree
 scripts/build-agy.sh --no-hooks --root <path> <out-dir> build a hooks-free tree with resolved root paths
-scripts/build-agy.sh --install <home> [--no-hooks]      install into <home>/.gemini/config/plugins/kru
+scripts/build-agy.sh --install <home> [--no-hooks] [--force]  install into <home>/.gemini/config/plugins/kru
 scripts/build-agy.sh --check <dir>                      validate a built tree (plus agy plugin validate)
 scripts/build-agy.sh --verify                           build and check standard + --no-hooks trees
 ```

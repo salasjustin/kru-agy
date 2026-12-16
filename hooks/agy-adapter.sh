@@ -75,10 +75,10 @@ fi
 # separator, redirect, expansion or escape anywhere, since a false match lets a command past the gates.
 # require-lead still decides whether the path is the plugin's own contract. only require-lead and
 # record-read see the rename: brainstorm-guard exempts a read-only Bash call but gates a Read
-norm=$(printf '%s' "$input" | jq -c --arg ev "$cevent" --arg shadow "$shadow" --arg hook "$hook" '
+norm=$(printf '%s' "$input" | jq -c --arg ev "$cevent" --arg shadow "$shadow" --arg hook "$hook" --arg sid "$sid" '
   def unq: if type == "string" and test("^\".*\"$"; "s") then (try fromjson catch .) else . end;
   def norm: ascii_downcase | gsub("[_-]"; "");
-  def pick($names): . as $a | first($names[] as $n | $a | to_entries[] | select((.key | norm) == $n) | .value | unq) // null;
+  def pick($names): . as $a | first($names[] as $n | $a | to_entries[] | select((.key | norm) == $n) | (.value | unq) | select(. != null and . != "")) // null;
   def claude: ({run_command: "Bash", read_file: "Read", write_file: "Write", write_to_file: "Write",
                 edit_file: "Edit", replace_file_content: "Edit", notebook_edit: "NotebookEdit",
                 invoke_subagent: "Agent"})[.] // .;
@@ -106,8 +106,9 @@ norm=$(printf '%s' "$input" | jq -c --arg ev "$cevent" --arg shadow "$shadow" --
      elif $name != "" then
        {tool_name: $tool, tool_input: $tinput}
      else {} end) as $tpart
-  | {session_id: (.conversationId // ""), stop_hook_active: (.continuationActive // false),
-     cwd: (.cwd // .workspacePaths[0]? // ""), hook_event_name: $ev,
+  | {session_id: $sid, stop_hook_active: (.continuationActive // false),
+     cwd: ([.cwd, .workspacePaths[0]?] | map(select(type == "string" and length > 0)) | first // ""),
+     hook_event_name: $ev,
      transcript_path: (if $shadow != "" and $ev == "PreToolUse" then $shadow else (.transcriptPath // null) end)}
     + $tpart' 2>/dev/null) || exit 0
 [ -n "$norm" ] || exit 0

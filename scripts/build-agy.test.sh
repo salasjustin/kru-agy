@@ -72,7 +72,7 @@ check "mapped tree passes --check" 'bash "$src/scripts/build-agy.sh" --check "$s
 check "backticked Claude tool names in prose become Antigravity tool names" '! grep -rq "\`Agent\`\|\`Bash\`\|\`Read\`\|\`WebFetch\`\|\`SendMessage\`\|\`TaskCreate\`\|\`TodoWrite\`\|\`Explore\`" "$out/skills/lead" "$out/agents" && grep -q "\`invoke_subagent\`" "$out/skills/lead/references/dispatch-brief.md" && grep -q "\`send_message\`" "$out/skills/lead/references/dispatch-brief.md"'
 check "Claude Code's own surface skills keep their own vocabulary" 'grep -q "\`Bash\`\|session_id" "$out/skills/claude-code-delegation/SKILL.md" && grep -q "removes \`Read\`" "$out/skills/go/reference/versions.md"'
 check "payload and dispatch field names rewritten and CLAUDE_PLUGIN_ROOT gone" '! grep -rq "CLAUDE_PLUGIN_ROOT" "$out/skills" "$out/agents" "$out/references" && ! grep -rqE "\b(tool_input|transcript_path|hook_event_name|stop_hook_active|subagent_type)\b" "$out/agents" "$out/references"'
-check "ROSTER.md uses Antigravity tier table, built-ins and SubagentStop note" 'grep -q "Antigravity takes three model tiers" "$out/ROSTER.md" && grep -q "Built-ins: \`research\`" "$out/ROSTER.md" && grep -q "log-return\.sh. is not wired" "$out/ROSTER.md" && ! grep -q "claude-opus-5-5" "$out/ROSTER.md"'
+check "ROSTER.md uses Antigravity tier table, built-ins and SubagentStop note" 'grep -q "Antigravity takes three model tiers" "$out/ROSTER.md" && grep -q "Built-ins: \`research\`" "$out/ROSTER.md" && grep -q "log-return\.sh. is not wired" "$out/ROSTER.md" && ! grep -q "The SubagentStop hook" "$out/ROSTER.md" && ! grep -q "claude-opus-5-5" "$out/ROSTER.md"'
 check "support files and self-contained agy-adapter.sh are in tree with no codex files or tests" '[ -f "$out/references/routing.md" ] && [ -f "$out/ROSTER.md" ] && [ -f "$out/scripts/kru-store.sh" ] && [ -f "$out/hooks/agy-adapter.sh" ] && [ ! -e "$out/hooks/codex-adapter.sh" ] && [ -z "$(find "$out" -name "*.test.sh")" ]'
 
 # hooks.json
@@ -84,8 +84,14 @@ check "all 11 hook commands run through ./hooks/agy-adapter.sh" 'jq -e "[.. | .c
 
 # --no-hooks and --root staging mode
 staged="$sandbox/staged"
-msg=$(agy --no-hooks --root "$staged" "$staged" 2>&1); c=$?
-check "--no-hooks --root builds a hooks-free plugin with resolved paths and passes --check" '[ "$c" -eq 0 ] && [ -f "$staged/plugin.json" ] && [ ! -e "$staged/hooks.json" ] && [ ! -e "$staged/hooks" ] && ! grep -rq "<plugin-root>" "$staged/skills" "$staged/agents" && grep -q "$staged/references/routing.md" "$staged/skills/lead/SKILL.md" && agy --check "$staged" >/dev/null 2>&1' "exit $c: $msg"
+msg=$(agy --no-hooks --root "$staged/" "$staged" 2>&1); c=$?
+check "--no-hooks --root (trailing slash stripped) builds a hooks-free plugin and passes --check" '[ "$c" -eq 0 ] && [ -f "$staged/plugin.json" ] && [ ! -e "$staged/hooks.json" ] && [ ! -e "$staged/hooks" ] && ! grep -rq "<plugin-root>" "$staged/skills" "$staged/agents" && grep -q "$staged/references/routing.md" "$staged/skills/lead/SKILL.md" && ! grep -q "$staged//references" "$staged/skills/lead/SKILL.md" && agy --check "$staged" >/dev/null 2>&1' "exit $c: $msg"
+cp -R "$staged" "$sandbox/staged-bad" && printf '{}\n' > "$sandbox/staged-bad/hooks.json"
+msg=$(agy --check "$sandbox/staged-bad" 2>&1); c=$?
+check "hooks.json in a --no-hooks tree fails --check" '[ "$c" -eq 1 ] && printf "%s" "$msg" | grep -q "hooks.json present in a --no-hooks build"' "exit $c [$msg]"
+mkdir -p "$sandbox/foreign" && printf 'keep\n' > "$sandbox/foreign/file.txt"
+msg=$(agy "$sandbox/foreign" 2>&1); c=$?
+check "non-empty non-kru directory is refused without wiping" '[ "$c" -eq 1 ] && [ "$(cat "$sandbox/foreign/file.txt")" = keep ] && printf "%s" "$msg" | grep -q "not a tree this script built"' "exit $c [$msg]"
 
 # 24,000-byte gate
 mkdir -p "$src/skills/zz-big"
@@ -163,6 +169,14 @@ check "switching to --no-hooks rebuilds even at same version" '[ "$c" -eq 0 ] &&
 # flags and --verify
 agy --nope >/dev/null 2>&1; c=$?
 check "unknown flag exits 64" '[ "$c" -eq 64 ]' "exit $c"
+agy --install --bogus >/dev/null 2>&1; c=$?
+check "--install with flag-shaped path exits 64" '[ "$c" -eq 64 ]' "exit $c"
+agy --root --no-hooks "$sandbox/r1" >/dev/null 2>&1; c=$?
+check "--root with flag-shaped path exits 64" '[ "$c" -eq 64 ]' "exit $c"
+agy --check --bogus >/dev/null 2>&1; c=$?
+check "--check with flag-shaped path exits 64" '[ "$c" -eq 64 ]' "exit $c"
+agy --force "$sandbox/r1" >/dev/null 2>&1; c=$?
+check "--force without --install exits 64" '[ "$c" -eq 64 ]' "exit $c"
 check "--help prints usage and HOME caveat" 'agy --help | grep -q "^usage:" && agy --help | grep -q "never"'
 msg=$(agy --verify 2>&1); c=$?
 check "--verify checks both standard and --no-hooks trees" '[ "$c" -eq 0 ] && [ "$(printf "%s\n" "$msg" | grep -c "^build-agy: ok (")" -eq 2 ]' "exit $c [$msg]"

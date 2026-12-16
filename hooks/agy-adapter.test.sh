@@ -126,6 +126,21 @@ report "a PreInvocation with no user input records no prompt" "$([ -z "$shadow_s
 prompt '../escape' 'build it with $kru:lead please'
 inside=$(find "$home/.kru" -path '*/agy-transcripts/*' -name '*escape*' | wc -l | tr -d ' ')
 report "a session id with slashes stays one file inside the agy-transcripts shadow dir" "$([ "$inside" = 1 ] && [ -z "$(find "$home" -name '*escape*' -not -path '*/agy-transcripts/*')" ] && echo true || echo false)" "inside $inside"
+run PostToolUse log-dispatch "$(tool PostToolUse '../escape-audit' invoke_subagent '{"TypeName":"better-auth-specialist","Prompt":"wire auth","Role":"Auth"}')"
+audit_in=$(find "$audit" -maxdepth 1 -name '*escape-audit*.jsonl' | wc -l | tr -d ' ')
+audit_out=$(find "$home/.kru" -name '*escape-audit*' -not -path "$audit/*" | wc -l | tr -d ' ')
+report "a traversal conversationId stays inside audit/ on log-dispatch" "$([ "$audit_in" = 1 ] && [ "$audit_out" = 0 ] && echo true || echo false)" "in=$audit_in out=$audit_out"
+run PreToolUse require-lead "$(edit_call '../escape-gate')"
+gate_out=$(find "$home/.kru" -name '*escape-gate*' -not -path '*/lead-gate/*' -not -path '*/agy-transcripts/*' | wc -l | tr -d ' ')
+report "a traversal conversationId stays inside lead-gate/ on require-lead" "$(denied 'has not loaded the lead contract' && [ "$gate_out" = 0 ] && echo true || echo false)" "gate_out=$gate_out [$out]"
+
+prompt s3empty "start"
+posted s3empty read_file "$(jq -nc --arg p "$root/skills/lead/SKILL.md" '{Path:"", AbsolutePath:$p}')"
+run PreToolUse require-lead "$(edit_call s3empty)"
+report "empty Path falls through to AbsolutePath in pick()" "$(silent && echo true || echo false)" "exit $code [$out]"
+
+run PreToolUse check-handoff "$(jq -nc --arg c "$cwd" '{conversationId:"cw1", cwd:"", workspacePaths:[$c], hookEventName:"PreToolUse", toolCall:{id:"c1", name:"invoke_subagent", args:"{\"TypeName\":\"code-reviewer\",\"Prompt\":\"Review the diff. Bug at src/app.ts:42. See inbox.md\"}"}}')"
+report "empty cwd falls through to workspacePaths[0] and JSON-string toolCall.args parses" "$(denied 'handoff gate refused' && echo true || echo false)" "exit $code [$out]"
 
 # --- brainstorm-guard ----------------------------------------------------------------------------------
 prompt b1 'let us brainstorm: $kru:brainstorm a new cli'

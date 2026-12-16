@@ -25,19 +25,19 @@ An install whose tree is already there at this version and hook mode writes noth
 
 ### Workspace plugin (hooks-free)
 
-For workspaces that manage their own guard hooks and mount kru through `.agents/plugins.json`, build a hooks-free tree with resolved plugin-root paths:
+For workspaces that manage their own guard hooks and mount kru through `.agents/plugins.json`, build a hooks-free tree into a separate staging directory with resolved plugin-root paths:
 
 ```bash
-bash scripts/build-agy.sh --no-hooks --root /path/to/kru-agy /path/to/kru-agy
+bash scripts/build-agy.sh --no-hooks --root /path/to/kru-agy-plugin /path/to/kru-agy-plugin
 ```
 
-Then register that path in the workspace's `.agents/plugins.json`:
+Then register that staging path in the workspace's `.agents/plugins.json`:
 
 ```json
 {
   "entries": [
     {
-      "path": "/path/to/kru-agy"
+      "path": "/path/to/kru-agy-plugin"
     }
   ]
 }
@@ -53,17 +53,17 @@ bash scripts/verify.sh                            # run every repo check, includ
 
 ## What you get
 
-- **127 skills**, one level deep under `skills/<name>/SKILL.md`, all under Antigravity's 24,000-byte body cap. The 33 manual-only skills keep `disable-model-invocation: true`.
+- **Every kru skill**, one level deep under `skills/<name>/SKILL.md`, all under Antigravity's 24,000-byte body cap. Manual-only skills keep `disable-model-invocation: true`.
 - **Antigravity-native `lead`, `reflect` and `text-fix`:** `lead` orchestrates with `invoke_subagent`, `run_workflow`, read-only `research` sweeps (`flash`), `update_steps` and batched `edit_file` edits. `reflect` fans out stack seats natively over `invoke_subagent` or `run_workflow`, and `text-fix` runs all four text passes directly.
-- **41 seats** under `agents/<seat>.md` (`subagent: true`, `mainAgent: false`, YAML `tools:` lists using verified Antigravity tool names, `effort` and `experimental.cacheTtl` preserved), mapped to Antigravity's Gemini tiers: Opus seats run on `pro`, Sonnet and Haiku seats run on `flash`, and unpinned seats use `inherit`.
+- **Every specialist seat** under `agents/<seat>.md` (`subagent: true`, `mainAgent: false`, YAML `tools:` lists using verified Antigravity tool names, `effort` and `experimental.cacheTtl` preserved), mapped to Antigravity's Gemini tiers: Opus seats run on `pro`, Sonnet and Haiku seats run on `flash`, and unpinned seats use `inherit`.
 - **kru's hooks** in `hooks.json` under the named `kru` set, routed through one self-contained adapter (`hooks/agy-adapter.sh`). Pass `--no-hooks` to omit `hooks.json` and `hooks/`.
 
 ## What differs from Claude Code
 
 - **No `SubagentStop` event:** Antigravity has no `SubagentStop` hook, so `hooks/log-return.sh` is omitted from `hooks.json`.
-- **Hook output other than decisions is dropped:** `hooks/agy-adapter.sh` maps `PreToolUse` decisions/overwrites and `Stop` continuations; `SessionStart` context messages (`lead-first`, `setup-nudge`) print nothing because Antigravity treats unmapped JSON or `{}` as a deny. `store-sync` still runs.
+- **Non-decision hook stdout is dropped:** `hooks/agy-adapter.sh` maps `PreToolUse` decisions/overwrites and `Stop` continuations and emits empty stdout on all other hook outputs (including `SessionStart` reminders and `store-sync` status notices) so Antigravity never interprets unmapped JSON or `{}` as a deny.
 - **Unmapped seat tools are dropped from `tools:` allowlists:** `Glob`, `Skill` and `mcp__*` have no Antigravity seat-tool name and are omitted from seat frontmatter so subagent execution never hangs. Seats without a `tools:` line keep every tool.
-- **Claude-surface skills keep their subject vocabulary:** skills specifically about Claude Code (`claude-code-delegation`, `eval-review`, `update`, `sky`) keep Claude Code's names where they are the subject.
+- **Domain-specific skills keep their own vocabulary:** skills whose subject uses matching names (Cloudflare, Claude Code surfaces, Go `rand`) skip tool/field rewrites; `agy/PORTING.md` lists the exact paths.
 
 `agy/PORTING.md` documents the layout, every rewrite rule, the Gemini tier mapping and the hook adapter.
 

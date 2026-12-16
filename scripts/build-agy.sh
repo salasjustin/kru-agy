@@ -111,6 +111,8 @@ REWORDS = {
     "ROSTER.md": [
         ("`hooks/log-return.sh` keeps a Block O seat running once when it stops without its `Return pass:` line and logs an `event: \"return\"` line if it still does; ",
          "`hooks/log-return.sh` is not wired here, since Antigravity has no `SubagentStop` event; "),
+        ("The SubagentStop hook (`hooks/log-return.sh`) deletes the ledger when the seat stops, as its completion mark (absence == audited).",
+         "Antigravity has no `SubagentStop` event, so `hooks/log-return.sh` is not wired and nothing deletes the ledger when a seat stops."),
         ("Built-ins: `Explore` (codebase mapping), `Plan` (architecture).",
          "Built-ins: `research` (read-only codebase mapping, `flash` for broad sweeps), `self` (full-capability subagent)."),
     ],
@@ -194,7 +196,13 @@ def parse_fm(fm):
             else:
                 s = " ".join([first] + rest).strip()
                 if len(s) >= 2 and s[0] == s[-1] and s[0] in "'\"":
-                    s = json.loads(s) if s[0] == '"' else s[1:-1].replace("''", "'")
+                    if s[0] == '"':
+                        try:
+                            s = json.loads(s)
+                        except ValueError:
+                            s = s[1:-1]
+                    else:
+                        s = s[1:-1].replace("''", "'")
                 out[key] = s
     for line in fm.split("\n"):
         m = re.match(r"^([A-Za-z0-9_-]+):\s*(.*)$", line)
@@ -438,7 +446,7 @@ def marker_fields(marker):
             out[k] = v
     return out
 
-def up_to_date(tree):
+def up_to_date(tree, expected_root=None):
     if FORCE:
         return False
     marker = Path(tree) / MARKER
@@ -446,7 +454,9 @@ def up_to_date(tree):
         return False
     fields = marker_fields(marker)
     want_hooks = "false" if NO_HOOKS else "true"
-    return (fields.get("version") == (REPO / "VERSION").read_text().strip()
+    if expected_root is not None and fields.get("root") != str(expected_root):
+        return False
+    return (fields.get("version") == (REPO / "VERSION").read_text(encoding="utf-8").strip()
             and fields.get("hooks", "true") == want_hooks)
 
 def claim(out):
@@ -460,8 +470,8 @@ def claim(out):
 def build_tree(out, root):
     REWORDS_USED.clear()
     WARNINGS.clear()
-    version = (REPO / "VERSION").read_text().strip()
-    claude = json.loads((REPO / ".claude-plugin/plugin.json").read_text())
+    version = (REPO / "VERSION").read_text(encoding="utf-8").strip()
+    claude = json.loads((REPO / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))
     manifest = {"name": "kru", "version": version, "description": claude["description"], "author": claude["author"]}
     write(out / "plugin.json", json.dumps(manifest, indent=2) + "\n")
     build_skills(out, root)
@@ -489,18 +499,25 @@ def build_tree(out, root):
     return seats
 
 def build(out, root):
-    out = Path(out)
+    out = Path(out).resolve()
     claim(out)
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = Path(tempfile.mkdtemp(prefix=f".{out.name}.", suffix=".kru-tmp", dir=out.parent))
     old = tmp.with_name(tmp.name + ".old")
+    moved_old = False
     try:
         umask = os.umask(0); os.umask(umask)
         tmp.chmod(0o777 & ~umask)
         seats = build_tree(tmp, root)
         if out.exists():
             out.rename(old)
-        tmp.rename(out)
+            moved_old = True
+        try:
+            tmp.rename(out)
+        except OSError:
+            if moved_old and old.exists() and not out.exists():
+                old.rename(out)
+            raise
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
         shutil.rmtree(old, ignore_errors=True)
@@ -509,15 +526,15 @@ def build(out, root):
 def install(home):
     home = Path(home).resolve()
     plugin = home / PLUGIN_DIR
-    if up_to_date(plugin) and (plugin / "plugin.json").is_file():
-        print(f"kru {(REPO / 'VERSION').read_text().strip()} for Antigravity is already installed in {plugin}")
+    if up_to_date(plugin, expected_root=plugin) and (plugin / "plugin.json").is_file():
+        print(f"kru {(REPO / 'VERSION').read_text(encoding='utf-8').strip()} for Antigravity is already installed in {plugin}")
         print("Nothing was written. Pass --force to build it again, which a source change that keeps")
         print("the same version needs.")
         return
     seats = build(plugin, str(plugin))
     for line in WARNINGS:
         print(f"build-agy: warning: {line}", file=sys.stderr)
-    print(f"installed kru {(REPO / 'VERSION').read_text().strip()} for Antigravity")
+    print(f"installed kru {(REPO / 'VERSION').read_text(encoding='utf-8').strip()} for Antigravity")
     print(f"  plugin  {plugin}")
     print(f"  seats   {seats}")
     print(f"  hooks   {'none (--no-hooks)' if NO_HOOKS else 'enabled'}")
@@ -539,13 +556,13 @@ def check(out):
     root = fields.get("root", "")
     has_hooks = fields.get("hooks", "true") != "false"
     try:
-        man = json.loads((out / "plugin.json").read_text())
+        man = json.loads((out / "plugin.json").read_text(encoding="utf-8"))
     except Exception as e:
         die(f"plugin.json does not parse: {e}")
     for key in ("name", "version", "description", "author"):
         if not man.get(key):
             fail(f"plugin.json has no {key}")
-    if man.get("version") != (REPO / "VERSION").read_text().strip():
+    if man.get("version") != (REPO / "VERSION").read_text(encoding="utf-8").strip():
         fail(f"plugin.json version {man.get('version')!r} is not VERSION")
     # skills
     src_skills = {p.name: p for p in (REPO / "skills").iterdir() if p.is_dir()}
@@ -617,7 +634,7 @@ def check(out):
     commands = 0
     if has_hooks:
         try:
-            hj = json.loads((out / "hooks.json").read_text())
+            hj = json.loads((out / "hooks.json").read_text(encoding="utf-8"))
             if not isinstance(hj, dict) or "kru" not in hj:
                 fail("hooks.json: not a map of named hook sets with a kru set")
             for setname, events in (hj.items() if isinstance(hj, dict) else []):
@@ -635,12 +652,15 @@ def check(out):
                             hs = e["hooks"]
                         for h in hs:
                             commands += 1
+                            if h.get("type") != "command":
+                                fail(f"hooks.json {event}: hook entry needs type 'command'")
                             m = re.fullmatch(r'bash "\./hooks/agy-adapter\.sh" (\w+) ([\w-]+)((?: [\w-]+)*) "\."', h.get("command", ""))
                             if not m or m.group(1) != event:
                                 fail(f"hooks.json {event}: unreadable command {h.get('command')!r}")
                             elif m.group(2) not in ADAPTER_HOOKS and not (out / "hooks" / f"{m.group(2)}.sh").is_file():
                                 fail(f"hooks.json {event}: no hooks/{m.group(2)}.sh in the tree")
-                            if not isinstance(h.get("timeout"), int):
+                            t = h.get("timeout")
+                            if isinstance(t, bool) or not isinstance(t, int):
                                 fail(f"hooks.json {event}: a command needs an integer timeout")
         except Exception as e:
             fail(f"hooks.json: {e}")
@@ -697,7 +717,7 @@ def check(out):
                 data = None
             findings = data.get("findings") if isinstance(data, dict) else None
             errors = [x for x in findings or [] if isinstance(x, dict) and x.get("severity") == "error"]
-            if r.returncode != 0 or errors:
+            if r.returncode != 0 or not isinstance(data, dict) or errors:
                 fail(f"antigravity plugin validate: exit {r.returncode}: {(r.stdout + r.stderr).strip()[:1500]}")
             note = "antigravity plugin validate: ok"
         except (OSError, subprocess.SubprocessError) as e:
@@ -734,32 +754,32 @@ def main(argv):
         elif a == "--force":
             FORCE = True; i += 1
         elif a == "--root":
-            if i + 1 >= len(argv) or not argv[i + 1]:
+            if i + 1 >= len(argv) or not argv[i + 1] or argv[i + 1].startswith("-"):
                 print("build-agy: --root requires a path\nRun 'build-agy.sh --help' for more.", file=sys.stderr)
                 sys.exit(64)
-            EXPLICIT_ROOT = argv[i + 1]; i += 2
+            EXPLICIT_ROOT = argv[i + 1].rstrip("/") or "/"; i += 2
         else:
             args.append(a); i += 1
     if FORCE and (len(args) != 2 or args[0] != "--install"):
         print("build-agy: --force goes with --install\nRun 'build-agy.sh --help' for more.", file=sys.stderr)
         sys.exit(64)
-    if EXPLICIT_ROOT is not None and (len(args) != 1 or args[0].startswith("-")):
+    if EXPLICIT_ROOT is not None and (len(args) != 1 or not args[0] or args[0].startswith("-")):
         print("build-agy: --root goes with <out-dir>\nRun 'build-agy.sh --help' for more.", file=sys.stderr)
         sys.exit(64)
     if len(args) == 1 and args[0] in ("-h", "--help"):
         sys.stdout.write(USAGE)
-    elif len(args) == 1 and not args[0].startswith("-"):
+    elif len(args) == 1 and args[0] and not args[0].startswith("-"):
         root = EXPLICIT_ROOT if EXPLICIT_ROOT is not None else ROOT_TOKEN
         n = build(args[0], root)
-        version = (REPO / "VERSION").read_text().strip()
+        version = (REPO / "VERSION").read_text(encoding="utf-8").strip()
         skills = sum(1 for p in (REPO / "skills").iterdir() if p.is_dir())
         for line in WARNINGS:
             print(f"build-agy: warning: {line}", file=sys.stderr)
         suffix = ", no hooks" if NO_HOOKS else ""
         print(f"built kru {version} for Antigravity into {args[0]} ({skills} skills, {n} seats{suffix})")
-    elif len(args) == 2 and args[0] == "--install":
+    elif len(args) == 2 and args[0] == "--install" and args[1] and not args[1].startswith("-"):
         install(args[1])
-    elif len(args) == 2 and args[0] == "--check" and not NO_HOOKS:
+    elif len(args) == 2 and args[0] == "--check" and not NO_HOOKS and args[1] and not args[1].startswith("-"):
         check(args[1])
     elif len(args) == 1 and args[0] == "--verify" and not NO_HOOKS:
         tmp = tempfile.mkdtemp()
