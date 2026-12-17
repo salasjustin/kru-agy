@@ -127,8 +127,10 @@ REWORDS = {
          "Antigravity does not auto-load `.claude/CLAUDE.md`, and sessions rooted outside a repo do not auto-load its docs. Before planning, editing, or dispatching, read the target repo's `.claude/CLAUDE.md` (the stamped sheet `skills/setup/SKILL.md` writes), root `AGENTS.md` and `CLAUDE.md` (if present), the nearest nested `CLAUDE.md`/`AGENTS.md` in any touched app or package, and check `.claude/skills/` for project skills; pass relevant repo doc and skill paths in every subagent brief (`invoke_subagent` / `run_workflow`)."),
     ],
     "skills/lead/references/dispatch-brief.md": [
-        ("Point at it or say nothing — and a CLAUDE.md section, repo or user, loads into every seat on its own, so there saying nothing is the whole move.",
-         "Point at the file path — subagents do not auto-load `.claude/CLAUDE.md`, root/nested `CLAUDE.md`/`AGENTS.md`, or repo `.claude/skills/`, so pass relevant repo doc and skill paths in every brief instead of leaving them implicit or paraphrasing their text."),
+        ("A rule restated from a file the seat already loads — its prompt's shared blocks, a CLAUDE.md, a skill it carries — is that paraphrase: cut it and leave the pointer.",
+         "A rule restated from a file the seat loads or a doc path the brief points at — its prompt's shared blocks, a repo doc or skill path, a skill it carries — is that paraphrase: cut it and leave the pointer."),
+        ("every rule an always-loaded CLAUDE.md carries — the working repo's, or the user's own `~/.claude/CLAUDE.md`: its machine budget, its comment standard, its dependency policy, whatever it states). Point at it or say nothing — and a CLAUDE.md section, repo or user, loads into every seat on its own, so there saying nothing is the whole move.",
+         "every rule a repo instruction file carries — `.claude/CLAUDE.md`, root/nested `CLAUDE.md`/`AGENTS.md`, or user-level rules: its machine budget, its comment standard, its dependency policy, whatever it states). Point at the file path — subagents do not auto-load `.claude/CLAUDE.md`, root/nested `CLAUDE.md`/`AGENTS.md`, or repo `.claude/skills/`, so pass relevant repo doc and skill paths in every brief instead of leaving them implicit or paraphrasing their text."),
     ],
     "skills/setup/SKILL.md": [
         ("This skill runs that derivation once and writes the answers into the repo's `.claude/CLAUDE.md`,\nwhich loads on every session there with no setup stamp.",
@@ -137,8 +139,8 @@ REWORDS = {
          "| `mcp` | configured MCP servers (`mcp_config.json`) and Antigravity plugins (`antigravity plugin list` or workspace `.agents/plugins.json`), against the seats the rows above named and their **`${CLAUDE_PLUGIN_ROOT}/SOURCES.md`** rows | a seat reaching mid-run for a server this repo never enabled, and a dispatch spent finding that out |"),
         ("A seat's source chain names an MCP server or a plugin, and both are enabled **per project** — so a repo\nthat never enabled one leaves that seat holding the tool names and none of the tools. Run\n`claude mcp list` and `claude plugin list`, diff against what the step-1 seats reach for\n(**`${CLAUDE_PLUGIN_ROOT}/SOURCES.md`**), and wire the gap.\n\n**Scope is the server's blast radius, not habit.** A server encoding a fact about *this* project —\nSentry, Stripe, an auth provider, a queue — is project-scoped: `claude mcp add --scope local`, and\n`claude plugin enable --scope project` (`--scope local` in a shared repo, so it stays out of the\ncommit). The cache is one shared copy, so a per-project entry costs a line of JSON rather than disk.\nUser scope is for a server genuinely reached from every engagement, and that set stays small — today\n`kru`, `context7`, `typescript-lsp`, `chrome-devtools`. **Count the footprint before promoting one**:\na config byte-identical across twenty repos is the duplication the project rule prevents, not an\ninstance of it, and a server sitting in one repo's list out of twenty is a project fact wearing a\nuser-scope coat.\n\n**The lead's board is user-scoped too.** The task tools it tracks work in ship off on newer models,\nand their one switch is `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` in `~/.claude/settings.json` → `env`. Check\n`env`; unset, hand the user the line `${CLAUDE_PLUGIN_ROOT}/hooks/check-task-tools.sh` prints — it\nlands on their next restart.",
          "A seat's source chain names an MCP server or a plugin, so a workspace or runtime that never wired\none leaves that seat holding the tool names and none of the tools. Inspect configured MCP servers\n(`mcp_config.json`) and installed plugins (`antigravity plugin list` or workspace `.agents/plugins.json`),\ndiff against what the step-1 seats reach for (**`${CLAUDE_PLUGIN_ROOT}/SOURCES.md`**), and wire the gap\nout-of-repo in the workspace or runtime config rather than committing `.agents/` or `.codex/` files.\n\n**Scope is the server's blast radius, not habit.** Keep project-specific servers (Sentry, Stripe, an\nauth provider, a queue) scoped to the workspace or runtime handling that project rather than global\n`~/.gemini/`. Keep shared user-level servers small — today `context7`, `typescript-lsp`,\n`chrome-devtools`. Antigravity's built-in `update_steps` board needs no environment switch."),
-        ("Open the repo's `CLAUDE.md`, `.claude/CLAUDE.md`, `.claude/rules/*`, `AGENTS.md`, and any nested\nmember `CLAUDE.md`. That is the whole always-loaded surface, and reading it in one pass is the vantage\nstep 3 works from.",
-         "Open the repo's `AGENTS.md`, `CLAUDE.md`, `.claude/CLAUDE.md`, `.claude/rules/*`, nested member\n`CLAUDE.md`/`AGENTS.md`, and `.claude/skills/*`. That is the whole repo instruction surface, and\nreading it in one pass is the vantage step 3 works from."),
+        ("Open the repo's `CLAUDE.md`, `.claude/CLAUDE.md`, `.claude/rules/*`, `AGENTS.md`, and any nested\nmember `CLAUDE.md`. That is the whole always-loaded surface, and reading it in one pass is the vantage\nstep 3 works from.\n\nCompletion: every always-loaded file in the repo is read.",
+         "Open the repo's `AGENTS.md`, `CLAUDE.md`, `.claude/CLAUDE.md`, `.claude/rules/*`, nested member\n`CLAUDE.md`/`AGENTS.md`, and `.claude/skills/*`. That is the whole repo instruction surface, and\nreading it in one pass is the vantage step 3 works from.\n\nCompletion: every repo instruction file and project skill is read."),
         ("`.claude/CLAUDE.md` is checked in and read by everyone who clones the repo — teammates without this\nplugin included, and the hand that wrote whatever you are proposing to cut.",
          "`.claude/CLAUDE.md` is the minimal committed repo pointer read by everyone who clones the repo —\nteammates without this plugin included, and the hand that wrote whatever you are proposing to cut.\nWhen root `AGENTS.md` exists, import `@../AGENTS.md` at the top of `.claude/CLAUDE.md` instead of\nduplicating it, and commit no `.agents/` or `.codex/` files to the repo. Keep any repo `.claude/skills/*/SKILL.md` under 24,000 bytes so Antigravity reads it whole."),
     ],
@@ -147,8 +149,8 @@ REWORDS = {
          "mcp        sentry · stripe (workspace scope)  ← mcp_config.json / plugins.json; context7 + chrome-devtools shared"),
     ],
     "skills/setup/references/grants.md": [
-        ("either the plugin's *Store repo* option\n(`claude plugin configure kru`) or `~/.claude/settings.json` → `env` carries it",
-         "the `KRU_STORE_REPO` environment variable in your shell or runtime config carries it"),
+        ("either the plugin's *Store repo* option\n(`claude plugin configure kru`) or `~/.claude/settings.json` → `env` carries it, so both ends sync\none store. Check both. Unset in both and the user runs cloud sessions: offer it. On a yes, add\n`\"KRU_STORE_REPO\": \"<owner>/<store-repo>\"` to that `env`",
+         "the `KRU_STORE_REPO` environment variable in your shell or runtime config carries it, so both ends sync\none store. If `KRU_STORE_REPO` is unset and the user runs cloud sessions: offer it. On a yes, export\n`KRU_STORE_REPO=\"<owner>/<store-repo>\"` in your shell or runtime config"),
     ],
     "skills/reflect/SKILL.md": [
         ("4. **Dispatch in waves, parallel inside a wave.** Every seat in a wave goes out in a single message; the next wave waits.",
@@ -621,21 +623,62 @@ def check(out):
         nf = out / "skills" / native / "SKILL.md"
         if nf.is_file() and "needs a Claude Code session" in nf.read_text(encoding="utf-8"):
             fail(f"skills/{native}/SKILL.md: stubbed out instead of Antigravity-native")
-    # lead Step 0 must explicitly read repo docs/skills and pass them to subagents
+    # lead Step 0 and dispatch-brief must explicitly read repo docs/skills and pass them to subagents
     lead_file = out / "skills/lead/SKILL.md"
-    if lead_file.is_file():
+    if not lead_file.is_file():
+        fail("skills/lead/SKILL.md: missing")
+    else:
         ltext = lead_file.read_text(encoding="utf-8")
-        for needle in ("does not auto-load `.claude/CLAUDE.md`", "nested `CLAUDE.md`/`AGENTS.md`", ".claude/skills/", "subagent brief"):
+        for needle in (
+            "does not auto-load `.claude/CLAUDE.md`",
+            "root `AGENTS.md` and `CLAUDE.md`",
+            "nested `CLAUDE.md`/`AGENTS.md`",
+            "check `.claude/skills/` for project skills",
+            "subagent brief",
+        ):
             if needle not in ltext:
                 fail(f"skills/lead/SKILL.md: missing Antigravity repo-doc rule {needle!r}")
+    dispatch_file = out / "skills/lead/references/dispatch-brief.md"
+    if not dispatch_file.is_file():
+        fail("skills/lead/references/dispatch-brief.md: missing")
+    else:
+        dtext = dispatch_file.read_text(encoding="utf-8")
+        for needle in ("subagents do not auto-load", "repo doc and skill paths"):
+            if needle not in dtext:
+                fail(f"skills/lead/references/dispatch-brief.md: missing Antigravity repo-doc rule {needle!r}")
     # setup must keep .claude/CLAUDE.md as the minimal pointer without Claude-only CLI commands
     setup_file = out / "skills/setup/SKILL.md"
-    if setup_file.is_file():
+    if not setup_file.is_file():
+        fail("skills/setup/SKILL.md: missing")
+    else:
         stext = setup_file.read_text(encoding="utf-8")
-        for needle in ("@../AGENTS.md", "commit no `.agents/` or `.codex/`"):
+        for needle in (
+            "@../AGENTS.md",
+            "commit no `.agents/` or `.codex/`",
+            "antigravity plugin list",
+            "`CLAUDE.md`/`AGENTS.md`, and `.claude/skills/*`",
+            "24,000 bytes",
+        ):
             if needle not in stext:
                 fail(f"skills/setup/SKILL.md: missing Antigravity setup rule {needle!r}")
-    claude_cli_re = re.compile(r"\bclaude (?:mcp|plugin)\b|\bCLAUDE_CODE_ENABLE_TODO_TOOLS\b")
+    sheet_file = out / "skills/setup/sheet.md"
+    if not sheet_file.is_file():
+        fail("skills/setup/sheet.md: missing")
+    else:
+        shtext = sheet_file.read_text(encoding="utf-8")
+        for needle in ("workspace scope", "mcp_config.json / plugins.json"):
+            if needle not in shtext:
+                fail(f"skills/setup/sheet.md: missing Antigravity setup rule {needle!r}")
+    grants_file = out / "skills/setup/references/grants.md"
+    if not grants_file.is_file():
+        fail("skills/setup/references/grants.md: missing")
+    else:
+        gtext = grants_file.read_text(encoding="utf-8")
+        if "shell or runtime config" not in gtext:
+            fail("skills/setup/references/grants.md: missing Antigravity KRU_STORE_REPO guidance")
+        if "Check both." in gtext or "to that `env`" in gtext:
+            fail("skills/setup/references/grants.md: dangling Claude settings wording left")
+    claude_cli_re = re.compile(r"\bclaude\s+(?:mcp|plugin)\b|\bCLAUDE_CODE_ENABLE_TODO_TOOLS\b")
     for sf in sorted((out / "skills/setup").rglob("*.md")) if (out / "skills/setup").is_dir() else []:
         m = claude_cli_re.search(sf.read_text(encoding="utf-8"))
         if m:
