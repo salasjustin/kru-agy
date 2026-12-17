@@ -49,13 +49,14 @@ gates run on this machine, not a teammate's. **Narrow to the commands the sheet 
 settings file is the record, so no sheet field states it — a `CLAUDE.md` line would be the cache bar
 3 rejects.
 
-**The gate before every commit, as the repo's `verify` skill.** Claude Code runs a project skill
-named `verify` right before a commit (2.1.286; docs-only and tests-only commits skip it), so the
-sheet's `verify` line becomes `.claude/skills/verify/SKILL.md` — the gate then runs in every session,
-lead or not. Write it when the sheet has a `verify` line and no `.claude/skills/verify/` exists; one
-the repo already has is a project seat, left as it is. The body is the line's commands and nothing
-else — the `test` line stays out, since a suite per commit is the cost the sheet's `test` bound exists
-to price:
+**The gate before every commit, as the repo's `verify` skill.** Write the sheet's `verify` line to
+`.agents/skills/verify/SKILL.md` (with `.claude/skills` symlinked to `../.agents/skills`, so Claude Code
+still runs it automatically before a commit — docs-only and tests-only commits skip it — and Codex and
+Antigravity discover it natively). Write it when the sheet has a `verify` line and neither
+`.agents/skills/verify/` nor legacy `.claude/skills/verify/` exists; one the repo already has is a
+project seat, migrated into `.agents/skills/verify/` and left as it is. The body is the line's commands
+and nothing else — the `test` line stays out, since a suite per commit is the cost the sheet's `test`
+bound exists to price:
 
 ```markdown
 ---

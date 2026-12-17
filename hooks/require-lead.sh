@@ -2,7 +2,7 @@
 # pretooluse on every tool: the mechanized half of the lead contract's own
 # precondition — skills/lead/SKILL.md loaded before building, reviewing or
 # dispatching a seat, which `skills/setup/SKILL.md` writes into a repo's
-# .claude/CLAUDE.md as a line the model may or may not act on. an instruction is
+# .agents/rules/kru.md (or legacy .claude/CLAUDE.md) as a line the model may or may not act on. an instruction is
 # discretionary and a hook is not.
 #
 # it gates the first tool call it sees, with one carve-out: a session edits

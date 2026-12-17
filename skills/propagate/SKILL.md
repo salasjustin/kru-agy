@@ -6,12 +6,12 @@ disable-model-invocation: true
 
 Run from the plugin source repo. A repo that ran `skills/setup/SKILL.md` holds a copy of the plugin's guidance in the files setup wrote, and that copy stays at the stamp it was derived under. A release that changes the guidance reaches a repo only when someone carries it there — this skill carries one release to every repo at once.
 
-**Its reach is what setup writes, and nothing else**: the sheet section in `.claude/CLAUDE.md` and the grants in `.claude/settings.json` (`${CLAUDE_PLUGIN_ROOT}/skills/setup/SKILL.md` names each). A change that needs the whole sheet re-derived — a new seat in the routing table, a rewritten bar — is `skills/setup/SKILL.md`'s re-run in that repo; name it in the plan and patch nothing there.
+**Its reach is what setup writes, and nothing else**: the sheet in `.agents/rules/kru.md` (or legacy `.claude/CLAUDE.md`), the entry pointers (`AGENTS.md`, `.claude/CLAUDE.md`, `.claude/skills`), and the grants in `.claude/settings.json` (`${CLAUDE_PLUGIN_ROOT}/skills/setup/SKILL.md` names each). A change that needs the whole sheet re-derived — a new seat in the routing table, a rewritten bar — is `skills/setup/SKILL.md`'s re-run in that repo; name it in the plan and patch nothing there.
 
 ## Do
 
 1. **Name the delta.** The release comes from the version named in the task, else `VERSION`. Read `git log` and the diff from the oldest stamp among the repos (step 2) to that release, restricted to `skills/setup/` and the files it points at, and write down each change as *the rule, and the reason it exists*. Completion: every hunk in that range accounted for — a change to what setup writes, or not.
-2. **Find the repos.** Dirs named in the task, else every git repo beside this one (`../*/`), holding a setup stamp — `<!-- kru v` in `.claude/CLAUDE.md`. A stamp at or above the release is current; drop it.
+2. **Find the repos.** Dirs named in the task, else every git repo beside this one (`../*/`), holding a setup stamp — `<!-- kru v` in `.agents/rules/kru.md` or legacy `.claude/CLAUDE.md`. A stamp at or above the release is current; drop it.
 3. **Read each repo's state before its files.** `git fetch`, then:
    - **the working branch** is the checked-out one, and it is not always the default — a repo whose work lives on a long-running branch takes its patch there
    - **a fix already made**: `git log --all -- <file>` for each target file. A remote session pushes its own `claude/*` branch, and it may have made this exact change against real failure. That commit is the patch — cherry-pick it alone, never the branch's other commits

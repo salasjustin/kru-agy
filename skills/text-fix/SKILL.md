@@ -19,7 +19,7 @@ Four classes of text, four standards, and a real target almost always carries mo
    | comment lines, in any language | comments | `${CLAUDE_PLUGIN_ROOT}/skills/comment-fix/SKILL.md` |
    | strings the user reads or hears — JSX text, `placeholder`/`aria-label`/`alt`/`title`, i18n source locale, form-action errors, toasts, email templates | rendered copy | `${CLAUDE_PLUGIN_ROOT}/skills/prose-fix/SKILL.md` |
    | `README*`, `CONTRIBUTING*`, `DEPLOY*`, `docs/**`, root-level `*.md` | doc prose | `${CLAUDE_PLUGIN_ROOT}/skills/doc-fix/SKILL.md` |
-   | `CLAUDE.md`, `AGENTS.md`, `.claude/CLAUDE.md` | agent docs, always-loaded | `${CLAUDE_PLUGIN_ROOT}/skills/setup/SKILL.md` → *3. The bars, and the pass* |
+   | `CLAUDE.md`, `AGENTS.md`, `.agents/rules/*.md`, `.claude/CLAUDE.md` | agent docs, always-loaded | `${CLAUDE_PLUGIN_ROOT}/skills/setup/SKILL.md` → *3. The bars, and the pass* |
    | `skills/*/SKILL.md` and the reference files beside them, `agents/*.md`, any doc a pointer names | agent docs, reached by a pointer | `${CLAUDE_PLUGIN_ROOT}/skills/writing-for-agents/SKILL.md` — plus `SKILL-MECHANICS.md` when the file is a skill, `REFUSALS.md` when the line is a gate's block message |
 
    A `.ts`/`.tsx`/`.svelte`/`.go`/`.py` file fires **comments**, and also **rendered copy** when it holds a string a user reads. A marketing route's copy is `copy-editing`'s and stays out, as does everything each pass's own file excludes.

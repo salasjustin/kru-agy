@@ -1,6 +1,6 @@
 ---
 name: setup
-description: Derive this repo's kru sheet when `.claude/CLAUDE.md` has no `<!-- kru v` stamp, or when the task says to derive, re-derive, or run the `prose` pass alone.
+description: Derive this repo's kru sheet when `.agents/rules/kru.md` (or legacy `.claude/CLAUDE.md`) has no `<!-- kru v` stamp, or when the task says to derive, re-derive, or run the `prose` pass alone.
 ---
 
 The plugin is the **fractional CTO**: one practice, carried across every engagement. What it cannot
@@ -8,9 +8,9 @@ carry is the engagement itself — this stack, this token file, this gate, this 
 **answers**, and a session that re-derives them every time pays twice: once reading the repo, and
 again in the routing deliberation it spends reaching a conclusion this repo settled long ago.
 
-This skill runs that derivation once and writes the answers into the repo's `.claude/CLAUDE.md`,
-which loads on every session there with no setup stamp. **They arrive as prose in that file's own
-voice** — the file belongs to the repo, and a section that reads as a foreign object is one a human
+This skill runs that derivation once and writes the answers into the repo's `.agents/rules/kru.md`
+(with thin entry pointers for every harness; `${CLAUDE_PLUGIN_ROOT}/skills/setup/references/layout.md`).
+**They arrive as prose in the repo's own voice** — the file belongs to the repo, and a section that reads as a foreign object is one a human
 skips and a later hand-edit works around.
 
 Two jobs: **derive this repo's answers**, and **leave its always-loaded file better than you found
@@ -47,14 +47,14 @@ before this step writes anything: step 4 overwrites the stamp, and step 6's repo
 | Field | Derive from | What it retires |
 |---|---|---|
 | seat pointers | the repo's dependency manifests and lockfile, run through **`${CLAUDE_PLUGIN_ROOT}/references/routing.md`** | that table, on every later session |
-| project seats | `.claude/skills/*`, `.claude/agents/*` | seats this plugin has no way to know exist |
+| project seats | `.agents/skills/*` (or legacy `.claude/skills/*`), `.claude/agents/*` | seats this plugin has no way to know exist |
 | `skills` | the same manifests, run through **`${CLAUDE_PLUGIN_ROOT}/references/routing.md`** → *Conditional skills* | a seat reading `package.json` for its libraries on every dispatch — and the silence when a seat that never carried the skill writes against the library anyway |
 | `tokens` | the design system's file, and the gate that closes it (hook config, test script) | a builder's hunt for the `## Design system` pointer — and the from-scratch design chain, since a system already exists |
 | `screens` | whether this repo renders UI, and what starts its dev server | the screen passes and the PM's design-spec gate |
 | `uncovered` | the source tree read against the seats the rows above named — every stack and path none of them owns | a nearby seat pressed into a stack it doesn't own |
 | `test` | the runner, its command, and **what a run costs** | rediscovering the repo's testing conventions |
 | `verify` | typecheck and lint commands (`vp check` in a `vite-plus` repo, whose `vite.config.ts` `lint`/`fmt`/`staged` blocks and `.vite-hooks/` are then its config and hooks) | the behavior gate's generic form |
-| `mcp` | `claude mcp list` and `claude plugin list`, against the seats the rows above named and their **`${CLAUDE_PLUGIN_ROOT}/SOURCES.md`** rows | a seat reaching mid-run for a server this repo never enabled, and a dispatch spent finding that out |
+| `mcp` | the seats' **`${CLAUDE_PLUGIN_ROOT}/SOURCES.md`** rows (project-specific servers only, harness-neutral per `sheet.md`; local wiring checked in step 1c) | a seat reaching mid-run for a server this repo never enabled, and a dispatch spent finding that out |
 
 **Cost is a field.** A runner that spawns a browser per test file, a suite that takes ten minutes, a
 machine that swaps under a fan-out — none of it is knowable from the plugin, and it decides whether a
@@ -136,11 +136,11 @@ Completion: every catalog row for this stack is wired, filed as a slice for its 
 gap for step 6.
 
 ### 2. Read what the repo already says
-Open the repo's `CLAUDE.md`, `.claude/CLAUDE.md`, `.claude/rules/*`, `AGENTS.md`, and any nested
-member `CLAUDE.md`. That is the whole always-loaded surface, and reading it in one pass is the vantage
+Open the repo's `AGENTS.md`, `.agents/rules/*`, `CLAUDE.md`, `.claude/CLAUDE.md`, `.claude/rules/*`, nested member
+`AGENTS.md`/`CLAUDE.md`, and `.agents/skills/*` (or legacy `.claude/skills/*`). That is the whole repo instruction surface, and reading it in one pass is the vantage
 step 3 works from.
 
-Completion: every always-loaded file in the repo is read.
+Completion: every repo instruction file and project skill is read.
 
 ### 3. The bars, and the pass
 Seven bars. They govern **the line you add and the line already there alike** — which is what makes
@@ -216,17 +216,15 @@ Completion: every line, added or already there, clears all seven bars; every lin
 cutting is named with the file that answers it, and that file was opened and found to carry it.
 
 ### 4. Blend — *full run*
-The answers land as a **team section in the host file's own idiom** — the shape derived from that
-file the way the content is derived from the repo. Read what the file already does and match it:
+The answers land in `.agents/rules/kru.md` in the **repo's own idiom** — matching `AGENTS.md` (or existing repo docs) the way the content is derived from the repo:
 `${CLAUDE_PLUGIN_ROOT}/skills/setup/sheet.md` carries the fields, the lines whose wording is
 fixed, and one sheet rendered in two idioms.
 
-**Placement is the file's own order.** The pointer orients a session before work starts, so it sits
-with the file's other orienting material rather than appended below its last section. A derived fact
-with a natural home in an existing section goes *there* instead — a test's cost beside the repo's
-commands, a token file beside its gate — which leaves the team section holding the seats.
+**Placement splits sheet from repo prose.** The pointer opens `.agents/rules/kru.md` above the seats
+and derived answers. Repo-owned sections (`## Design system`, commands, conventions) live in
+`AGENTS.md` and stay there — cite them rather than duplicating them into `.agents/rules/kru.md`.
 
-**The stamp** is one HTML comment directly above that section:
+**The stamp** is one HTML comment directly above the sheet:
 
 ```
 <!-- kru vX.Y.Z · derived YYYY-MM-DD · `skills/setup/SKILL.md` to re-derive -->
@@ -240,15 +238,17 @@ Completion: the section reads as though the file's own author wrote it, and the 
 installed `VERSION`.
 
 ### 5. Write, returning product cuts to the PM
-`.claude/CLAUDE.md` is checked in and read by everyone who clones the repo — teammates without this
-plugin included, and the hand that wrote whatever you are proposing to cut. The sheet's lines and the
-pass's edits that cut a copy another file answers are the team's: write them. Before cutting a rule
-a human authored whose only copy is here, **return one question** — in their words, with what dropping
-it would cost — and apply only when the invoking task approves that cut. Everything else is written
-without waiting.
+**`${CLAUDE_PLUGIN_ROOT}/skills/setup/references/layout.md`** defines the committed layout (`.agents/rules/kru.md`, `.agents/skills/`, `AGENTS.md` pointer, thin `.claude/CLAUDE.md`, `.claude/skills` symlink, optional `.codex/config.toml`), the 24,000-byte cap, and all three setup paths (fresh repo, migrated re-run, and lossless legacy `.claude/CLAUDE.md` migration). Open it before writing.
 
-Completion: the file holds the pass and the sheet, and no human-authored rule left without explicit
-approval in the task.
+These files are checked in and read by everyone who clones the repo — teammates without this
+plugin included, and the hand that wrote whatever you are proposing to cut. The sheet's lines, layout
+pointers, and the pass's edits that cut a copy another file answers are the team's: write them. Before
+cutting a rule a human authored whose only copy is here, **return one question** — in their words, with
+what dropping it would cost — and apply only when the invoking task approves that cut. Everything else
+is written without waiting.
+
+Completion: the committed layout matches `layout.md`, every rule file and repo skill was checked
+against the 24,000-byte cap, and no human-authored rule left without explicit approval in the task.
 
 ### 6. Report
 On a full re-run, the report opens with *Re-run*'s `since` lines. Then a short paragraph, in the user's vocabulary: what the team now knows about this project and what it
@@ -287,8 +287,8 @@ yet, "since vX.Y.Z: changed seat `<name>` matches `<signal>`" when they do.
 *The answers* says.
 
 **The citations are what make a re-run an edit rather than a second copy.** Each derived line carries
-what it came from, so a re-run reads the file, re-derives, and edits the lines it can account for.
-Everything else in the file is the repo's, whoever wrote it: an answer already stated in someone
+what it came from, so a re-run reads the repo's docs (`AGENTS.md`, `.agents/rules/kru.md`, or legacy `.claude/CLAUDE.md`), re-derives, and edits the lines it can account for.
+Everything outside the stamped sheet is the repo's, whoever wrote it: an answer already stated in someone
 else's words is theirs — cite it and move on. That includes a `## Design system` section a product wrote, such as a registry or reference-canvas pointer: a re-run keeps its lines.
 
 ## The line between the plugin and the repo

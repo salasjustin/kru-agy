@@ -111,7 +111,7 @@ thread is where continuity lives. Keep a running worklist in the task tools (`Ta
 idea. While a builder is out, pre-stage the next hop.
 
 ## Step 0 — read the sheet
-A repo that has run **`skills/setup/SKILL.md`** carries its **answers** in `.claude/CLAUDE.md` — already in your context before you loaded this skill, written in that file's own voice and stamped with the plugin version they came from. Whatever `skills/setup/SKILL.md` found worth caching is there, each line citing what it came from. The stamp is itself an answer — the repo is real, it has a system, and Step 2 is not this change's path. Where the sheet answers a step below, take its answer and move on; the deliberation below is priced for a repo that has none.
+A repo that has run **`skills/setup/SKILL.md`** carries its **answers** in `.agents/rules/kru.md` (imported by `.claude/CLAUDE.md` and pointed to from `AGENTS.md`; older repos carry them directly in `.claude/CLAUDE.md`) — already in your context before you loaded this skill, written in the repo's own voice and stamped with the plugin version they came from. Whatever `skills/setup/SKILL.md` found worth caching is there, each line citing what it came from. The stamp is itself an answer — the repo is real, it has a system, and Step 2 is not this change's path. Where the sheet answers a step below, take its answer and move on; the deliberation below is priced for a repo that has none.
 
 **The sheet's gate line binds you** — the repo may have grown a stack the sheet predates, and only the user knows.
 

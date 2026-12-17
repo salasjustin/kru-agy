@@ -21,7 +21,7 @@ For each surviving preference, pick the narrowest home:
 - **A migration note** (what moving a repo from one major of a library to the next broke, or needed) → that library skill's `reference/migration.md`, behind its one pointer line (`author.md` → *What earns a skill*).
 - **Reusable concrete pattern** → keep the `patterns/<slug>.md` artifact in the plugin (copy it under a repo path if you want it version-shared), referenced from the seat/skill that uses it.
 
-- **One engagement, and it describes that repo rather than the team** (its gate, its runner's cost, its own subsystem) → the repo's **sheet**, the answers `skills/setup/SKILL.md` writes into its `.claude/CLAUDE.md`. Name the repo and the line you'd add, and leave the typing to the user: this skill edits the plugin, and a sweep that reaches into product repos would be the plugin editing engagements it isn't in.
+- **One engagement, and it describes that repo rather than the team** (its gate, its runner's cost, its own subsystem) → the repo's **sheet**, the answers `skills/setup/SKILL.md` writes into its `.agents/rules/kru.md` (or legacy `.claude/CLAUDE.md`). Name the repo and the line you'd add, and leave the typing to the user: this skill edits the plugin, and a sweep that reaches into product repos would be the plugin editing engagements it isn't in.
 - **Project-specific and about the *product*** (a want, a defect, a decision) → that project's plan store (`TRACKER.md`).
 - **A gate misfire** → an edit to that scan's pattern or reason text in `hooks/check-handoff.sh`, with the refused `prompt` as its test case: refused before the edit, passing after.
 

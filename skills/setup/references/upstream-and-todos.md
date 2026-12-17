@@ -3,7 +3,7 @@
 Step 1 of `${CLAUDE_PLUGIN_ROOT}/skills/setup/SKILL.md`, after the field table.
 
 **What the repo knows that a skill lacks goes upstream.** The derivation reads the repo's own testing
-docs, configs and `.claude/skills/*`; where one carries a recipe a plugin skill would need in the next
+docs, configs and `.agents/skills/*` (or legacy `.claude/skills/*`); where one carries a recipe a plugin skill would need in the next
 repo too — a `vitest` gotcha `skills/vitest/` has no row for, a runner cost the skill doesn't state, a
 convention its docs are silent on — append it to the file `bash "${CLAUDE_PLUGIN_ROOT}/scripts/kru-store.sh" path inbox` names, in
 `${CLAUDE_PLUGIN_ROOT}/PREFERENCES.md`'s line format: lane `[code]`, source `setup`, citing the repo

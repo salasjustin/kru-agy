@@ -1,6 +1,7 @@
 <!-- The sheet's content and its renderings. `skills/setup/SKILL.md` writes this into a repo's
-     `.claude/CLAUDE.md` in that file's own idiom. What each line says is derived from the repo; how
-     it is laid out is derived from the host file. A repo's copy is a cache the next re-run rewrites. -->
+     `.agents/rules/kru.md` (imported by `.claude/CLAUDE.md` and pointed to from `AGENTS.md`) in the
+     repo's own idiom. What each line says is derived from the repo; how it is laid out matches the
+     repo's docs. A repo's copy is a cache the next re-run rewrites. -->
 
 ## Fixed wording
 
@@ -24,15 +25,22 @@ A slice reaching a stack no seat above covers is a question for the user, naming
 need — never a nearby seat pressed into the gap.
 ```
 
+**The `AGENTS.md` sheet pointer** — the one line in root `AGENTS.md` so harnesses that auto-load
+`AGENTS.md` without `.agents/rules/` (such as Codex) reach `.agents/rules/kru.md` (`references/layout.md`):
+
+```
+Read .agents/rules/kru.md for Kru seats, skills, MCPs, and verify gates.
+```
+
 **The browser-support line**, for a repo that renders client-side web UI (`screens`), goes into
-whichever section of the host file already owns the repo's conventions; Modern Web Guidance
+`AGENTS.md`'s conventions section (or `.agents/rules/kru.md` if `AGENTS.md` has none); Modern Web Guidance
 (`${CLAUDE_PLUGIN_ROOT}/SOURCES.md` → *Client-side web platform*) reads its wording:
 
 ```
 **Browser Support:** Baseline Widely available
 ```
 
-Where the repo's `AGENTS.md` or `CLAUDE.md` already carries a `**Browser Support:**` line, leave it
+Where the repo's `AGENTS.md`, `.agents/rules/kru.md`, or `CLAUDE.md` already carries a `**Browser Support:**` line, leave it
 alone and write no second one: it is the repo's own policy, and a re-run must not reset it.
 
 ## The answers
@@ -69,7 +77,7 @@ routes         kru:react-router-builder       ← react-router 8.5.4 framework m
 ui             kru:react-ui-builder           ← `packages/ui` components, tailwind 4
 data           kru:postgres-architect         ← drizzle-orm, `apps/api/.server/pg/migrations`
 skills         kru:drizzle · zod · conform    ← drizzle-orm 0.44 · zod 4.1 · @conform-to/react 1.9
-project seats  .claude/skills/db-admin · e2e  ← prefer these over a plugin seat
+project seats  .agents/skills/db-admin · e2e  ← prefer these over a plugin seat
 ```
 
 and bold-led bullets for a file written in prose:
@@ -79,7 +87,7 @@ and bold-led bullets for a file written in prose:
 - **ui** → `kru:react-ui-builder` — `packages/ui` components, tailwind 4
 - **data** → `kru:postgres-architect` — drizzle-orm, `apps/api/.server/pg/migrations`
 - **skills** → `kru:drizzle`, `zod`, `conform` — drizzle-orm 0.44, zod 4.1, `@conform-to/react` 1.9
-- **project seats** — `.claude/skills/db-admin`, `e2e`; prefer these over a plugin seat where they overlap
+- **project seats** — `.agents/skills/db-admin`, `e2e`; prefer these over a plugin seat where they overlap
 ```
 
 Both read in one pass, which is the property to preserve when the host file's idiom is a third thing.
@@ -92,17 +100,19 @@ manifest entry it came from (`${CLAUDE_PLUGIN_ROOT}/references/routing.md` → *
 A repo whose own always-loaded docs already carry its commands, its token file and the gate that
 closes it **ends at the seats, their skills, `uncovered` and the gate line under them (*Fixed wording*)**; the commands, token
 file and token gate are the repo's lines to state and the sheet's to leave alone.
-Where one of them is genuinely unwritten anywhere, it joins in the same shape, with its evidence, in
-whichever section of the host file already owns that subject:
+Where one of them is genuinely unwritten anywhere, it joins `.agents/rules/kru.md` in the same shape,
+with its evidence:
 
 ```
 tokens     packages/brand/src/colors.css      ← gate: lefthook test-brand (colors.ts ↔ colors.css)
 ⚠ test     ~9 min cold, no watch mode         ← measured; no config states it
-mcp        sentry · stripe (project scope)    ← claude mcp list; context7 + chrome-devtools at user scope
+mcp        sentry · stripe                    ← required by seats (`SOURCES.md`); wire per harness
 ```
 
-**`mcp` names only the servers this repo's seats depend on**, each at the scope it is registered at, with the
-user-scope few named once as the set the repo inherits rather than repeated per seat.
+**`mcp` stays harness-neutral**: name only the servers this repo's seats depend on and why — never
+harness CLI commands or machine-local scopes, so re-running setup from another harness leaves the line
+untouched. Shared user-scope servers (`context7`, `typescript-lsp`, `chrome-devtools`) stay in local
+config rather than the committed sheet.
 
 A cost line is the one field with no file to read it off, so it is the one to be most careful about:
 measure it or cite the config that sets it. A plausible cost asserted from the runner's reputation is
