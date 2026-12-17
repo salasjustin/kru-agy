@@ -48,8 +48,9 @@ check "SOURCES.md orchestration row names antigravity-guide, agy-customizations 
 
 # seats
 seat_head() { sed -n '2,/^---$/p' "$1" | sed '$d'; }
-check "read-only seat has YAML tools list, subagent: true, mainAgent: false, pro tier, effort and cacheTtl" '[ "$(seat_head "$out/agents/code-reviewer.md" | grep -v "^description:")" = "$(printf "%s\n" "name: code-reviewer" "tools:" "  - read_file" "  - grep_files" "  - run_command" "  - read_url_content" "subagent: true" "mainAgent: false" "model: pro" "effort: high" "experimental:" "  cacheTtl: \"1h\"")" ]' "$(seat_head "$out/agents/code-reviewer.md" | grep -v '^description:')"
-check "seat without tools line omits tools so it keeps all tools" '! seat_head "$out/agents/react-ui-builder.md" | grep -q "^tools:" && seat_head "$out/agents/react-ui-builder.md" | grep -q "^subagent: true$" && seat_head "$out/agents/react-ui-builder.md" | grep -q "^mainAgent: false$"'
+check "read-only seat has YAML tools list, subagent: true, mainAgent: false, pro tier, effort and cacheTtl" '[ "$(seat_head "$out/agents/code-reviewer.md" | grep -v "^description:")" = "$(printf "%s\n" "name: code-reviewer" "tools:" "  - read_file" "  - run_command" "  - manage_task" "  - search_web" "subagent: true" "mainAgent: false" "model: pro" "effort: high" "experimental:" "  cacheTtl: \"1h\"")" ]' "$(seat_head "$out/agents/code-reviewer.md" | grep -v '^description:')"
+check "read-only seat without Bash gets only read_file and search_web" '[ "$(seat_head "$out/agents/conversion-copywriter.md" | grep -v "^description:")" = "$(printf "%s\n" "name: conversion-copywriter" "tools:" "  - read_file" "  - search_web" "subagent: true" "mainAgent: false" "model: pro")" ]' "$(seat_head "$out/agents/conversion-copywriter.md" | grep -v '^description:')"
+check "seat without tools line gets Antigravity default builder tools" '[ "$(seat_head "$out/agents/react-ui-builder.md" | grep -v "^description:")" = "$(printf "%s\n" "name: react-ui-builder" "tools:" "  - read_file" "  - edit_file" "  - write_file" "  - run_command" "  - manage_task" "  - search_web" "subagent: true" "mainAgent: false" "model: pro" "experimental:" "  cacheTtl: \"1h\"")" ]' "$(seat_head "$out/agents/react-ui-builder.md" | grep -v '^description:')"
 check "every seat uses pro or flash tier and no Claude model id" '[ "$(grep -l "^subagent: true$" "$out"/agents/*.md | wc -l | tr -d " ")" = "$seats" ] && [ "$(grep -l "^mainAgent: false$" "$out"/agents/*.md | wc -l | tr -d " ")" = "$seats" ] && ! grep -q "^model: claude" "$out"/agents/*.md && [ "$(grep -h "^model: " "$out"/agents/*.md | grep -cE "^model: (pro|flash)$")" = "$seats" ]'
 opus=$(grep -l '^model: claude-opus' "$root"/agents/*.md | wc -l | tr -d ' ')
 light=$(grep -lE '^model: claude-(sonnet|haiku)' "$root"/agents/*.md | wc -l | tr -d ' ')
@@ -64,16 +65,25 @@ sed -i '/^model: /d' "$src/agents/node-developer.md"
 sed -i 's/^model: .*/model: pro/' "$src/agents/python-developer.md"
 sed -i 's/^model: .*/model: haiku/' "$src/agents/zig-developer.md"
 sed -i 's/^model: .*/model: inherit/' "$src/agents/express-builder.md"
-sed -i '/^model:/a tools: Read, Write, Edit, Bash, Grep, Glob, Skill, WebSearch, WebFetch, Agent, NotebookEdit, mcp__x__y' "$src/agents/hono-builder.md"
+sed -i '/^model:/a tools: Read, Write, Edit, MultiEdit, Bash, Grep, Glob, Skill, WebSearch, WebFetch, Agent, NotebookEdit, mcp__x__y' "$src/agents/hono-builder.md"
+printf '\nUse `NotebookEdit` for notebooks.\n' >> "$src/agents/hono-builder.md"
 msg=$(bash "$src/scripts/build-agy.sh" "$sandbox/maps" 2>&1); c=$?
 mod() { sed -n 's/^model: //p' "$sandbox/maps/agents/$1.md"; }
 check "model tier mapping covers sonnet, haiku, unknown, absent and explicit tiers" '[ "$c" -eq 0 ] && [ "$(mod stripe-specialist)" = flash ] && [ "$(mod zig-developer)" = flash ] && [ "$(mod paypal-specialist)" = inherit ] && [ "$(mod node-developer)" = inherit ] && [ "$(mod python-developer)" = pro ] && [ "$(mod express-builder)" = inherit ] && [ "$(mod cloudflare-builder)" = pro ]' "exit $c: $msg"
 tools_of() { seat_head "$sandbox/maps/agents/$1.md" | sed -n '/^tools:/,/^[a-z]*:/p' | grep '^  - ' | sed 's/^  - //' | tr '\n' ' '; }
-check "seat tool names map cleanly and drop Glob, Skill and mcp__ tools" '[ "$(tools_of hono-builder)" = "read_file write_file edit_file run_command grep_files search_web read_url_content invoke_subagent notebook_edit " ]' "[$(tools_of hono-builder)]"
+check "seat tool names map cleanly, dedupe and drop Skill, NotebookEdit and mcp__ tools" '[ "$(tools_of hono-builder)" = "read_file write_file edit_file run_command manage_task search_web invoke_subagent " ]' "[$(tools_of hono-builder)]"
+check "NotebookEdit in prose rewrites to edit_file" 'grep -q "Use \`edit_file\` for notebooks\." "$sandbox/maps/agents/hono-builder.md" && ! grep -q "NotebookEdit\|notebook_edit" "$sandbox/maps/agents/hono-builder.md"'
 check "mapped tree passes --check" 'bash "$src/scripts/build-agy.sh" --check "$sandbox/maps" >/dev/null 2>&1'
+sed -i 's/^tools:.*/tools: Skill, NotebookEdit, mcp__x__y/' "$src/agents/hono-builder.md"
+msg=$(bash "$src/scripts/build-agy.sh" "$sandbox/unmapped" 2>&1); c=$?
+check "seat with only unmapped tools fails the build" '[ "$c" -eq 1 ] && printf "%s" "$msg" | grep -q "has an Antigravity name"' "exit $c: $msg"
+sed -i 's/^tools:.*/tools:/' "$src/agents/hono-builder.md"
+msg=$(bash "$src/scripts/build-agy.sh" "$sandbox/emptytools" 2>&1); c=$?
+check "seat with explicit empty tools fails instead of escalating to default builder tools" '[ "$c" -eq 1 ] && printf "%s" "$msg" | grep -q "has an Antigravity name"' "exit $c: $msg"
+cp "$root/agents/hono-builder.md" "$src/agents/hono-builder.md"
 
 # prose rewrites and support files
-check "backticked Claude tool names in prose become Antigravity tool names" '! grep -rq "\`Agent\`\|\`Bash\`\|\`Read\`\|\`WebFetch\`\|\`SendMessage\`\|\`TaskCreate\`\|\`TodoWrite\`\|\`Explore\`" "$out/skills/lead" "$out/agents" && grep -q "\`invoke_subagent\`" "$out/skills/lead/references/dispatch-brief.md" && grep -q "\`send_message\`" "$out/skills/lead/references/dispatch-brief.md"'
+check "backticked Claude tool names in prose become Antigravity tool names without invalid tool names" '! grep -rq "\`Agent\`\|\`Bash\`\|\`Read\`\|\`Grep\`\|\`WebFetch\`\|\`NotebookEdit\`\|\`SendMessage\`\|\`TaskCreate\`\|\`TodoWrite\`\|\`Explore\`\|grep_files\|read_url_content\|notebook_edit" "$out/skills/lead" "$out/agents" "$out/SOURCES.md" && grep -q "\`invoke_subagent\`" "$out/skills/lead/references/dispatch-brief.md" && grep -q "\`send_message\`" "$out/skills/lead/references/dispatch-brief.md" && grep -q "\`rg\`" "$out/agents/visual-reviewer.md" && grep -q "\`search_web\`" "$out/SOURCES.md"'
 check "Claude Code's own surface skills keep their own vocabulary" 'grep -q "\`Bash\`\|session_id" "$out/skills/claude-code-delegation/SKILL.md" && grep -q "removes \`Read\`" "$out/skills/go/reference/versions.md"'
 check "payload and dispatch field names rewritten and CLAUDE_PLUGIN_ROOT gone" '! grep -rq "CLAUDE_PLUGIN_ROOT" "$out/skills" "$out/agents" "$out/references" && ! grep -rqE "\b(tool_input|transcript_path|hook_event_name|stop_hook_active|subagent_type)\b" "$out/agents" "$out/references"'
 check "ROSTER.md uses Antigravity tier table, built-ins and SubagentStop note" 'grep -q "Antigravity takes three model tiers" "$out/ROSTER.md" && grep -q "Built-ins: \`research\`" "$out/ROSTER.md" && grep -q "log-return\.sh. is not wired" "$out/ROSTER.md" && ! grep -q "The SubagentStop hook" "$out/ROSTER.md" && ! grep -q "claude-opus-5-5" "$out/ROSTER.md"'
@@ -131,6 +141,14 @@ mutate() {
   report "$1" "$([ "$c" -ne 0 ] && printf '%s' "$msg" | grep -qF -- "$2" && echo true || echo false)" "exit $c, wanted [$2] in: $msg"
 }
 mutate "non-Antigravity seat tool fails check" "agents/code-reviewer.md: tool 'Read' is not an Antigravity tool name" 'edit "s/^  - read_file\$/  - Read/" agents/code-reviewer.md'
+mutate "unknown grep_files seat tool fails check" "agents/code-reviewer.md: tool 'grep_files' is not an Antigravity tool name" 'edit "s/^  - read_file\$/  - grep_files/" agents/code-reviewer.md'
+mutate "SDK-only read_url_content seat tool fails check" "agents/code-reviewer.md: tool 'read_url_content' is not an Antigravity tool name" 'edit "s/^  - search_web\$/  - read_url_content/" agents/code-reviewer.md'
+mutate "omitted tools list on builder seat fails check" "agents/react-ui-builder.md: needs a YAML tools list" 'edit "/^tools:/,/^subagent:/{/^subagent:/!d;}" agents/react-ui-builder.md'
+mutate "inline tools string fails check" "agents/code-reviewer.md: needs a YAML tools list" 'edit "/^tools:/,/^subagent:/{/^subagent:/!d;}" agents/code-reviewer.md; edit "/^subagent:/i tools: read_file" agents/code-reviewer.md'
+mutate "empty tools block fails check" "agents/code-reviewer.md: needs a YAML tools list" 'edit "/^tools:/,/^subagent:/{/^tools:/b; /^subagent:/b; d;}" agents/code-reviewer.md'
+mutate "read-only seat tool drift fails check" "agents/code-reviewer.md: tools are not the source's, in Antigravity names" 'edit "/^  - read_file\$/a \  - edit_file" agents/code-reviewer.md'
+mutate "default builder seat tool drift fails check" "agents/react-ui-builder.md: tools are not the source's, in Antigravity names" 'edit "/^  - manage_task\$/d" agents/react-ui-builder.md'
+mutate "invalid Antigravity tool name in prose fails check" 'invalid Antigravity tool name `grep_files` left' 'printf "\nuse \`grep_files\`\n" >> skills/lead/SKILL.md'
 mutate "misspelled seat tool fails check" "tool 'run_comand' is not an Antigravity tool name" 'edit "s/^  - run_command\$/  - run_comand/" agents/code-reviewer.md'
 mutate "non-tier model fails check" "agents/code-reviewer.md: model 'claude-opus-5-5' is not pro, flash or inherit" 'edit "s/^model: pro\$/model: claude-opus-5-5/" agents/code-reviewer.md'
 mutate "wrong tier fails check" "agents/code-reviewer.md: model 'flash' is not the one the source's" 'edit "s/^model: pro\$/model: flash/" agents/code-reviewer.md'

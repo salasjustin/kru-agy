@@ -16,7 +16,7 @@ scripts/build-agy.sh --verify                           build and check standard
 |---|---|---|
 | `.claude-plugin/plugin.json` | `plugin.json` | Antigravity plugin manifest carrying `name`, `version`, `description` and `author`. |
 | `skills/<name>/` | `skills/<name>/` | Scanned one folder deep. Frontmatter keeps `name`, `description` and `disable-model-invocation: true` (honored by Antigravity). Bodies are held under Antigravity's 24,000-byte silent truncation cap. |
-| `agents/<seat>.md` | `agents/<seat>.md` | Frontmatter rewritten to `subagent: true`, `mainAgent: false`, `model` tier (`pro`, `flash`, `inherit`), YAML list `tools:` (when present), plus `effort` and `experimental`. |
+| `agents/<seat>.md` | `agents/<seat>.md` | Frontmatter rewritten to `subagent: true`, `mainAgent: false`, `model` tier (`pro`, `flash`, `inherit`), YAML list `tools:` (mapped from source or Antigravity's default builder toolset when omitted), plus `effort` and `experimental`. |
 | `hooks/hooks.json` | `hooks.json` (omitted with `--no-hooks`) | Named hook set (`kru`) running every hook through `hooks/agy-adapter.sh`. |
 | `hooks/*.sh` (not `*.test.sh`) | `hooks/*.sh` (omitted with `--no-hooks`) | Upstream hook scripts plus the self-contained `hooks/agy-adapter.sh`. |
 | `references/`, `ROSTER.md`, `SOURCES.md`, `TRACKER.md`, `PREFERENCES.md`, `scripts/kru-store.sh`, `scripts/kru-merge-lines.sh`, `scripts/asset/`, `LICENSE`, `NOTICE`, `VERSION` | same paths | Support files referenced by skills and hooks. `--check` fails if any referenced source path is missing from the build. |
@@ -38,7 +38,7 @@ Unlike harnesses that stub out `reflect` and `text-fix`, Antigravity runs both n
 | rule | in | out |
 |---|---|---|
 | plugin root | `${CLAUDE_PLUGIN_ROOT}` | resolved install/`--root` path, else `<plugin-root>` with a one-line header note |
-| tool names in prose | `Agent`, `Bash`, `Edit`, `Write`, `Read`, `Grep`, `WebFetch`, `WebSearch`, `NotebookEdit` | `invoke_subagent`, `run_command`, `edit_file`, `write_file`, `read_file`, `grep_files`, `read_url_content`, `search_web`, `notebook_edit` |
+| tool names in prose | `Agent`, `Bash`, `Edit`, `Write`, `Read`, `Grep`, `WebFetch`, `WebSearch`, `NotebookEdit` | `invoke_subagent`, `run_command`, `edit_file`, `write_file`, `read_file`, `rg`, `search_web`, `search_web`, `edit_file` |
 | orchestration tools | `SendMessage`, `AskUserQuestion`, `TaskCreate`/`TaskUpdate`/`TaskList`/`TaskGet`/`TodoWrite`, `TaskOutput`/`TaskStop`, `Explore` | `send_message`, `ask_question`, `update_steps`, `manage_task`, `research` |
 | payload/dispatch fields | `session_id`, `stop_hook_active`, `tool_name`, `tool_input`, `transcript_path`, `hook_event_name`, `subagent_type` | `conversationId`, `continuationActive`, `toolCall.name`, `toolCall.args`, `transcriptPath`, `hookEventName`, `TypeName` |
 
@@ -55,7 +55,7 @@ Antigravity's plugin loader validates `model:` against three tiers (`pro`, `flas
 - Explicit tier values stay as written; absent or unknown values map to `inherit`.
 - `ROSTER.md`'s `## Model tiers` section is regenerated from the seat map.
 
-Seat `tools:` frontmatter is converted from a comma string to a YAML list restricted to verified Antigravity seat tool names (`KNOWN_SEAT_TOOLS`), because an unrecognized tool name can hang subagent execution. Tools without an Antigravity seat equivalent (`Glob`, `Skill`, `mcp__*`) are dropped from the allowlist; seats without a `tools:` line keep all tools.
+Seat `tools:` frontmatter is converted from a comma string to a YAML list restricted to active Antigravity CLI/ACP tool names (`KNOWN_SEAT_TOOLS`), matching Antigravity's Claude Code migration map (`Read`/`Glob`/`Grep` → `read_file`, `Edit`/`MultiEdit` → `edit_file`, `Write` → `write_file`, `Bash` → `run_command` + `manage_task`, `WebSearch`/`WebFetch` → `search_web`, `Agent` → `invoke_subagent`). Unrecognized names such as `grep_files` fail subagent executor construction, and retired or SDK-only names are omitted so every listed tool is active. Tools without an Antigravity seat equivalent (`Skill`, `NotebookEdit`, `mcp__*`) are dropped from the allowlist. Seats without a `tools:` line in source receive `DEFAULT_SEAT_TOOLS` (`read_file`, `edit_file`, `write_file`, `run_command`, `manage_task`, `search_web`), because Antigravity limits custom subagents with an omitted `tools:` field to a small read-only default set.
 
 ## Hooks
 
