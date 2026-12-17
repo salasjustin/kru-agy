@@ -50,7 +50,8 @@ SEAT_TOOL_MAP = {
     "WebSearch": ("search_web",),
 }
 DEFAULT_SEAT_TOOLS = ("read_file", "edit_file", "write_file", "run_command", "manage_task", "search_web")
-KNOWN_SEAT_TOOLS = {t for ts in SEAT_TOOL_MAP.values() for t in ts} | set(DEFAULT_SEAT_TOOLS) | {"send_message"}
+KNOWN_SEAT_TOOLS = {t for ts in SEAT_TOOL_MAP.values() for t in ts} | set(DEFAULT_SEAT_TOOLS)
+INVALID_AGY_TOOLS = ("grep_files", "read_url_content", "notebook_edit")
 
 # prose tool rewrites: every backticked Claude tool name in markdown becomes its Antigravity tool.
 PROSE_TOOL_NAMES = {
@@ -408,7 +409,7 @@ def seat_tools(src):
 
 def seat_head(name, desc, fm, fm_text):
     lines = ["---", f"name: {name}", f"description: {json.dumps(desc, ensure_ascii=False)}"]
-    if fm.get("tools"):
+    if "tools" in fm:
         tools = seat_tools(fm["tools"])
         if not tools:
             die(f"agents/{name}.md: none of its tools {fm['tools']!r} has an Antigravity name")
@@ -711,7 +712,8 @@ def check(out):
         if fm.get("model") not in TIERS:
             fail(f"{where}: model {fm.get('model')!r} is not pro, flash or inherit")
         tools = fm_list(head, "tools")
-        if tools is None or not tools[0] or not tools[1]:
+        tools_ok = bool(tools and tools[0] and tools[1])
+        if not tools_ok:
             fail(f"{where}: needs a YAML tools list")
         else:
             for t in tools[1]:
@@ -723,8 +725,8 @@ def check(out):
             sfm = parse_fm(sfm_text)
             if fm.get("model") != agy_model(sfm.get("model")):
                 fail(f"{where}: model {fm.get('model')!r} is not the one the source's {sfm.get('model')!r} maps to")
-            expected_tools = seat_tools(sfm["tools"]) if sfm.get("tools") else list(DEFAULT_SEAT_TOOLS)
-            if (tools[1] if tools else []) != expected_tools:
+            expected_tools = seat_tools(sfm["tools"]) if "tools" in sfm else list(DEFAULT_SEAT_TOOLS)
+            if tools_ok and tools[1] != expected_tools:
                 fail(f"{where}: tools are not the source's, in Antigravity names")
             if keep_keys(head, ("effort", "experimental")) != keep_keys(sfm_text, ("effort", "experimental")):
                 fail(f"{where}: effort or experimental differs from the source")
@@ -777,6 +779,7 @@ def check(out):
     for base in ("skills", "references"):
         scan += [f for f in sorted((out / base).rglob("*")) if f.is_file()] if (out / base).is_dir() else []
     ticked = re.compile(r"`(" + "|".join(sorted(CLAUDE_ONLY_TOOLS)) + r")`")
+    bad_agy = re.compile(r"`(" + "|".join(INVALID_AGY_TOOLS) + r")`")
     for f in scan:
         if not f.is_file() or not is_text(f):
             continue
@@ -788,6 +791,8 @@ def check(out):
             continue
         for m in ticked.finditer(text):
             fail(f"{rel}: Claude Code tool name `{m.group(1)}` left")
+        for m in bad_agy.finditer(text):
+            fail(f"{rel}: invalid Antigravity tool name `{m.group(1)}` left")
         for old, _ in FIELD_NAMES:
             if re.search(r"\b" + old + r"\b", text):
                 fail(f"{rel}: {old} left")
