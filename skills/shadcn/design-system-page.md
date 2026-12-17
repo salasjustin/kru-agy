@@ -72,7 +72,7 @@ A grid of pairs, each rendered as the surface with "Aa" in its foreground color,
 | `destructive` on `background`         | Yes          |
 | Each extra text token on `background` | When defined |
 
-When the repo's design system names APCA — in `.claude/CLAUDE.md` › `## Design system` or the DESIGN.md — label each pair with the APCA Lc its ledger records, and show no WCAG 2 ratio or level: `ColorPair` computes only WCAG, so it isn't used here. Report only a pair the ledger records no Lc for, as unsettled and the designer's to judge (`skills/design-system/SKILL.md` › *Contrast is recorded*). Otherwise: use `ColorPair` from the helpers. It measures contrast live and re-measures when the theme changes. Report any pair below 4.5:1 for body-size text, even when the DESIGN.md specifies it. A brand primary at 3:1 behind 14px labels is a real finding.
+When the repo's design system names APCA — in `## Design system` (`AGENTS.md`, `.agents/rules/kru.md`, or legacy `.claude/CLAUDE.md`) or the DESIGN.md — label each pair with the APCA Lc its ledger records, and show no WCAG 2 ratio or level: `ColorPair` computes only WCAG, so it isn't used here. Report only a pair the ledger records no Lc for, as unsettled and the designer's to judge (`skills/design-system/SKILL.md` › *Contrast is recorded*). Otherwise: use `ColorPair` from the helpers. It measures contrast live and re-measures when the theme changes. Report any pair below 4.5:1 for body-size text, even when the DESIGN.md specifies it. A brand primary at 3:1 behind 14px labels is a real finding.
 
 ### Palette
 

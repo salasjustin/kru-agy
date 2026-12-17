@@ -195,7 +195,7 @@ SHINGLE_REPO=6
 SHINGLE_USER=5
 canon=""
 repo_canon=""
-for f in "$cwd/CLAUDE.md" "$cwd/.claude/CLAUDE.md" "$cwd/AGENTS.md" "$cwd"/.claude/rules/*.md; do
+for f in "$cwd/CLAUDE.md" "$cwd/.claude/CLAUDE.md" "$cwd/AGENTS.md" "$cwd"/.agents/rules/*.md "$cwd"/.claude/rules/*.md; do
   [ -f "$f" ] && canon="$canon $f" && repo_canon="$repo_canon $f"
 done
 for f in "$USER_CANON" "$plugin_root/skills/roster/shared-blocks.md"; do
@@ -257,7 +257,7 @@ shadow=""
 # a sheet line names skills as kru:<skill> too, and a skill owns no directory,
 # so an owner counts only when it is a seat.
 lanes=""
-for f in "$cwd/.claude/CLAUDE.md" "$cwd/CLAUDE.md"; do
+for f in "$cwd/.agents/rules/kru.md" "$cwd/.claude/CLAUDE.md" "$cwd/CLAUDE.md"; do
   [ -f "$f" ] && lanes="$lanes$(grep -E 'kru:[a-z-]+' "$f" | awk '{
     if (!match($0, /kru:[a-z-]+/)) next
     owner = substr($0, RSTART + 4, RLENGTH - 4); rest = $0
