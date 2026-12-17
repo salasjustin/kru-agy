@@ -52,11 +52,11 @@ Who produces the text part depends on the provider:
 User-supplied text rendered through `<Markdown>`, such as a comment body in a notification, lets its author put arbitrary markup and links into mail sent from your domain. Mail clients strip scripts, not phishing links. Put user text in JSX children instead (`<Text>{body}</Text>`), where React escapes it (`<b>` ships as `&lt;b&gt;`), or sanitize it before it reaches `<Markdown>`.
 
 ## Every URL absolute, from the sending environment
-The preview server serves `emails/static/` at `/static/`, so `<Img src="/static/logo.png">` looks right in `email dev` and is broken in every inbox. The `NODE_ENV === 'production' ? cdn : ''` base-URL pattern ships relative URLs from every non-production send: a staging signup, a local password reset to a real address. Read the origin from an env var every sending environment sets, and apply it to `<Img>`, `<Link>` and `<Button>` alike.
+The preview server serves `emails/static/` at `/static/`, so `<Img src="/static/logo.png">` looks right in `email dev` and is broken in every inbox. The `NODE_ENV === 'production' ? cdn : ''` base-URL pattern ships relative URLs from every non-production send: a staging signup, a local password reset to a real address. Read the origin from an opaque env var every sending environment sets (separate asset-origin and app-origin vars when `<Img>` hosts on a CDN different from `<Link>`/`<Button>`, with `email dev` supplying its own preview origin through the same env contract).
 
 ## Consult current docs (official sources first)
 - **`https://react.email/docs/llms.txt`**: first-party. Its `llms-full.txt` carries the component catalog.
-- **Resend's own agent skill**, `resend/react-email` → `skills/react-email/` (MIT): the component, styling, i18n, sending and editor reference. Its "ask the user first" step is written for a chat session. A seat takes brand values and the production origin from the brief, and reports a missing one as a gap.
+- **Resend's own agent skill**, `resend/react-email` → `skills/react-email/` (MIT): the component, styling, i18n, sending and editor reference. Its "ask the user first" step is written for a chat session. A seat takes brand values and the origin env-var name (and verified sender domain requirement, if `From` is needed) from the brief, reading the deployment origin exclusively from that env var, and reports a missing one as a gap.
 - **Context7** (`/resend/react-email`), for version-sensitive API details.
 - **caniemail.com**, for whether a CSS property reaches a given client.
 

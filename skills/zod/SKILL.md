@@ -104,7 +104,7 @@ Measured with esbuild (`--bundle --minify --format=esm`), one trivial object sch
 ## Recipes
 Pull the one the task needs, not both.
 - `reference/errors.md` — the error-customization precedence ladder, issue shape and paths, `.check()` for multiple issues, when an object-level `.refine()` is skipped, locales, and wiring errors into a form.
-- `reference/boundaries.md` — parse recipes per boundary: env vars at boot, form data (the empty-string trap), JSON bodies, search params, and choosing an email/URL pattern deliberately.
+- `reference/boundaries.md` — parse recipes per boundary: env vars (build time or boot), form data (the empty-string trap), JSON bodies, search params, and choosing an email/URL pattern deliberately.
 
 ## Not this skill's job
 - **The TypeScript around the schema** — generics, inference, `satisfies`, `.d.ts`, tsconfig strictness: the **`typescript`** skill. Zod's inference only holds under `strict: true`; that's that skill's floor, not a Zod setting.

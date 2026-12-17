@@ -106,7 +106,7 @@ A form schema with a pipe per field, a `picklist`, an array, and a forwarded `pa
 
 ## Recipes
 Pull the one the task needs, not both.
-- `reference/boundaries.md` — a parse recipe per entry point: env vars at boot, form data (`decode-formdata` and what it leaves as `""`), JSON bodies, search params, and the Standard Schema seam into Conform, React Hook Form, Superforms, and TanStack.
+- `reference/boundaries.md` — a parse recipe per entry point: env vars (build time or boot), form data (`decode-formdata` and what it leaves as `""`), JSON bodies, search params, and the Standard Schema seam into Conform, React Hook Form, Superforms, and TanStack.
 - `reference/errors.md` — the issue and path-item shape, `getDotPath`/`flatten`/`summarize`, `forward` + `partialCheck` for cross-field checks, the message ladder and i18n, `abortEarly`/`abortPipeEarly`/`config`.
 
 ## Not this skill's job

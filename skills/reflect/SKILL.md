@@ -40,7 +40,9 @@ What keeps the first phase affordable: **every seat runs in its own context**, s
 
    **The fan-out happens for every target, whatever its size.** A small diff gets small lanes. The one exception is a target whose files, tests included, all belong to one stack seat: that seat is the only stack seat dispatched, `test-writer` still reads any test files beside it, and the merged report says so.
 
-   When the target carries test files, also assign them to **`test-writer`** for a read-only pass — behavior nothing covers, assertions that can't go red, tests that pass by order or clock; it runs nothing.
+   When the target carries test files, also assign them to **`test-writer`** for a read-only pass — behavior nothing covers, assertions that can't go red, tests that pass by order or clock, and tests that echo supplied env/config values or stub removed stage checks; it runs nothing.
+
+   **Stage-agnosticism and config validation (every stack seat).** Across non-test source and config files in its lane, every stack seat reads for stage awareness — stage env checks, stage-flag booleans, URL/hostname sniffing, hardcoded deployment fallbacks — and for env validation defects: build-visible config deferred to runtime instead of at build time, or app-code checks inspecting test-vs-live keys or URLs rather than presence and structural format only. Compare each candidate against whether the value belongs in opaque deploy config validated only for presence and format; if yes, it is a finding.
 
    UI stack seats (`react-ui-builder`, `svelte-ui-builder`, `web-components-builder`, `hono-ui-builder`) include **spec conformance** in their lane read when the PR or brief names mockups: compare shipped UI to `${CLAUDE_PLUGIN_ROOT}/references/design-spec.md` from source and whatever the seat's official chain names — that is the owning builder checking the approved spec, not a separate `visual-reviewer` dispatch.
 
