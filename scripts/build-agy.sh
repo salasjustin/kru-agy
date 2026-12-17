@@ -33,21 +33,24 @@ OVER_CAP = set()                    # skills allowed over cap temporarily; must 
 # rewrite rules: Claude Code names -> Antigravity names. --check reads the same tables.
 # ---------------------------------------------------------------------------------------------
 
-# seat tool allowlist: only names Antigravity's subagent loader accepts in agents/*.md `tools:`.
-# an unknown name can hang subagent execution, so unmapped tools (Glob, Skill, mcp__*) are dropped
-# from seat frontmatter and --check holds every entry to KNOWN_SEAT_TOOLS.
+# seat tool allowlist: only active Antigravity CLI/ACP tool names accepted by the subagent registry
+# and exposed to models (matching Antigravity's Claude Code migration map). an unknown name fails
+# subagent startup, and omitting `tools:` limits a subagent to a small read-only default set, so
+# seats without a source `tools:` line receive DEFAULT_SEAT_TOOLS.
 SEAT_TOOL_MAP = {
-    "Agent": "invoke_subagent",
-    "Bash": "run_command",
-    "Edit": "edit_file",
-    "Write": "write_file",
-    "Read": "read_file",
-    "Grep": "grep_files",
-    "WebFetch": "read_url_content",
-    "WebSearch": "search_web",
-    "NotebookEdit": "notebook_edit",
+    "Agent": ("invoke_subagent",),
+    "Bash": ("run_command", "manage_task"),
+    "Edit": ("edit_file",),
+    "MultiEdit": ("edit_file",),
+    "Write": ("write_file",),
+    "Read": ("read_file",),
+    "Glob": ("read_file",),
+    "Grep": ("read_file",),
+    "WebFetch": ("search_web",),
+    "WebSearch": ("search_web",),
 }
-KNOWN_SEAT_TOOLS = set(SEAT_TOOL_MAP.values()) | {"replace_file_content", "write_to_file"}
+DEFAULT_SEAT_TOOLS = ("read_file", "edit_file", "write_file", "run_command", "manage_task", "search_web")
+KNOWN_SEAT_TOOLS = {t for ts in SEAT_TOOL_MAP.values() for t in ts} | set(DEFAULT_SEAT_TOOLS) | {"send_message"}
 
 # prose tool rewrites: every backticked Claude tool name in markdown becomes its Antigravity tool.
 PROSE_TOOL_NAMES = {
@@ -56,10 +59,10 @@ PROSE_TOOL_NAMES = {
     "Edit": "`edit_file`",
     "Write": "`write_file`",
     "Read": "`read_file`",
-    "Grep": "`grep_files`",
-    "WebFetch": "`read_url_content`",
+    "Grep": "`rg`",
+    "WebFetch": "`search_web`",
     "WebSearch": "`search_web`",
-    "NotebookEdit": "`notebook_edit`",
+    "NotebookEdit": "`edit_file`",
     "SendMessage": "`send_message`",
     "AskUserQuestion": "`ask_question`",
     "TaskCreate": "`update_steps`",
@@ -398,9 +401,9 @@ def build_skills(out, root):
 def seat_tools(src):
     names = []
     for t in [t.strip() for t in src.split(",") if t.strip()]:
-        new = SEAT_TOOL_MAP.get(t)
-        if new and new not in names:
-            names.append(new)
+        for new in SEAT_TOOL_MAP.get(t, ()):
+            if new not in names:
+                names.append(new)
     return names
 
 def seat_head(name, desc, fm, fm_text):
@@ -409,7 +412,9 @@ def seat_head(name, desc, fm, fm_text):
         tools = seat_tools(fm["tools"])
         if not tools:
             die(f"agents/{name}.md: none of its tools {fm['tools']!r} has an Antigravity name")
-        lines += ["tools:"] + [f"  - {t}" for t in tools]
+    else:
+        tools = list(DEFAULT_SEAT_TOOLS)
+    lines += ["tools:"] + [f"  - {t}" for t in tools]
     lines += ["subagent: true", "mainAgent: false", f"model: {agy_model(fm.get('model'))}"]
     kept = keep_keys(fm_text, ("effort", "experimental"))
     if kept:
@@ -706,9 +711,9 @@ def check(out):
         if fm.get("model") not in TIERS:
             fail(f"{where}: model {fm.get('model')!r} is not pro, flash or inherit")
         tools = fm_list(head, "tools")
-        if tools is not None:
-            if not tools[0]:
-                fail(f"{where}: tools is not a YAML list")
+        if tools is None or not tools[0] or not tools[1]:
+            fail(f"{where}: needs a YAML tools list")
+        else:
             for t in tools[1]:
                 if t not in KNOWN_SEAT_TOOLS:
                     fail(f"{where}: tool {t!r} is not an Antigravity tool name")
@@ -718,7 +723,8 @@ def check(out):
             sfm = parse_fm(sfm_text)
             if fm.get("model") != agy_model(sfm.get("model")):
                 fail(f"{where}: model {fm.get('model')!r} is not the one the source's {sfm.get('model')!r} maps to")
-            if (tools[1] if tools else []) != (seat_tools(sfm["tools"]) if sfm.get("tools") else []):
+            expected_tools = seat_tools(sfm["tools"]) if sfm.get("tools") else list(DEFAULT_SEAT_TOOLS)
+            if (tools[1] if tools else []) != expected_tools:
                 fail(f"{where}: tools are not the source's, in Antigravity names")
             if keep_keys(head, ("effort", "experimental")) != keep_keys(sfm_text, ("effort", "experimental")):
                 fail(f"{where}: effort or experimental differs from the source")
