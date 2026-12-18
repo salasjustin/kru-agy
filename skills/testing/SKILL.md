@@ -77,7 +77,7 @@ Done when the scoped suite is green, or you've named what's blocking and why.
 
 ## Pruning a suite
 
-A test that guards nothing costs every run. **`reference/pruning.md`** is the method (break-it evidence behind every deletion, in a diff with no production file); read it before deleting a test you did not write.
+A test that guards nothing costs every run. **`reference/pruning.md`** holds the four unanchored categories (*The past*, *Nothing*, *The implementation*, *A copy*) and the standalone sweep method (break-it evidence behind every deletion, in a diff with no production file). Read it before deleting a test you did not write, and apply its categories when judging tests in a look-back.
 
 ## Not this skill's job
 

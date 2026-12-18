@@ -6,7 +6,7 @@ A test earns its place when it is **anchored**: it depends on intended behaviour
 
 The principles in `SKILL.md` are the judgment (*Assert something that can fail*, the change-detector rules, *A duplicate-looking test is redundant only when both paths run one implementation*, *mutation-check it*). This file is the sweep that applies them across a suite, with a break behind every verdict that is not obvious.
 
-A prune's diff holds no production file. With none in it, step 6's suite run, type-check and coverage gate are the whole proof and there is nothing else to open. A change the prune wants in production code — an export whose only callers were the deleted tests, a seam a rewrite needs — is listed and goes in its own change, after this one.
+A standalone prune's diff holds no production file. With none in it, step 6's suite run, type-check and coverage gate are the whole proof and there is nothing else to open. A change a standalone prune wants in production code — an export whose only callers were the deleted tests, a seam a rewrite needs — is listed and goes in its own change, after this one. When *Categories* below are applied during a look-back on a change in flight, deleting or rewriting clearly unanchored tests introduced or orphaned by that change lands in the same change; any close call still takes step 4's break-it evidence before deletion.
 
 ## Steps
 
@@ -43,7 +43,7 @@ A prune's diff holds no production file. With none in it, step 6's suite run, ty
 
 ## Categories
 
-**The past.** It guards code that is gone or will never run again (a backfill already applied, a flag permanently off), or never runs itself: skipped, commented out, never collected, unless the skip is a decision. A test that a removed feature is gone, a file is absent or a module left its old path guards the past too, unless the removal fixed a fault or code still refuses the old form. Regression stubs for removed deployment-stage branches (`STAGE`, `NODE_ENV`, `VERCEL_ENV`) belong here — delete them (migrating any sole unguarded non-fallback assertion per step 5 first) so stage names do not linger in the suite, test any fault-fix replacement behavior without stage stubs, and keep only tests where code still refuses the old form, or tests exercising the repo's static lint rule.
+**The past.** It guards code that is gone or will never run again (a backfill already applied, a flag permanently off), or never runs itself: skipped, commented out, never collected, unless the skip is a decision. A test that a removed feature is gone, a file is absent or a module left its old path guards the past too — keep a test after a removal only where code still actively refuses the old form or the test exercises the replacement behavior that fixed the fault, not a static absence check. Regression stubs for removed deployment-stage branches (`STAGE`, `NODE_ENV`, `VERCEL_ENV`) belong here — delete them (migrating any sole unguarded non-fallback assertion per step 5 first) so stage names do not linger in the suite, test any fault-fix replacement behavior without stage stubs, and keep only tests where code still refuses the old form, or tests exercising the repo's static lint rule.
 
 **Nothing.** No plausible change to production code can fail it: existence or no-throw on code that cannot return nothing or throw, bounds so loose no bug crosses them, an expected set that admits every outcome, or a pure config-getter check that merely echoes a pass-through env or config literal supplied by the test or repo itself (unlike a wiring pin or a test proving a parser/validator handles valid boundary shapes and rejects missing or malformed input). A check on a fixture, list, sample or helper that other tests rely on is not Nothing: when it breaks, those tests pass while testing nothing. Nor is a check over a registry or repo data that is empty today.
 
@@ -70,6 +70,6 @@ When a rewrite needs more than the test itself (a seam that does not exist, a ne
 
 ## Done
 
-- Every deleted test has its step-6 evidence, each break proved to have reached its subject.
-- No production file is in the diff; every production change the prune wanted is listed.
+- On a standalone prune, every deleted test has its step-6 evidence, each break proved to have reached its subject.
+- On a standalone prune, no production file is in the diff; every production change the prune wanted is listed.
 - Apart from listed follow-ups, no test left asserts absent code, a mock's own return value or a value derived from the code under test, and no two tests guard the same behaviour at the same seam. No orphan fixture or helper is left in a test file.
