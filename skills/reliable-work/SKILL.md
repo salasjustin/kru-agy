@@ -14,7 +14,7 @@ Adapted from pstack (https://github.com/cursor/plugins/tree/main/pstack).
 4. **Hand off completely.** Every delegation carries the goal, the constraints, the done-check and the required proof, and tells the delegate to read the project's standing instructions first.
 5. **Log decisions on long or unattended runs.** One change, one check, one log line: time, decision, reason, evidence, result. Revert what didn't help. When stuck, stop and write why.
 6. **Pause safely.** Before stopping mid-work, finish or back out the current step, checkpoint it, and leave a resume note (a file or a memory) a fresh session can continue from.
-7. **Fix root causes.** For a repeated mistake, make it impossible, then catch it in lint or CI, then pin it with a test. A written rule is the last resort.
+7. **Fix root causes.** For a repeated mistake, stop at the strongest structural gate: make it impossible in types or design first, else catch it in lint or CI, else pin it with a behavioral test. A written rule is the last resort.
 8. **Own it.** Report the result and the decision needed.
 
 Done when the proof named in step 1 is in hand, from the artifact or the running app, and an independent check agrees.

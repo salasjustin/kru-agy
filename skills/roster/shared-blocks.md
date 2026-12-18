@@ -342,15 +342,16 @@ It sits **immediately before `## Context hygiene (stay lean)`** — the last act
 
 ```
 ## The return pass
-Believing the work is done is the cue to run this pass — that belief is what it tests. Read back every file you authored this slice, together — a generated file (lockfile, snapshot, typegen output) is its generator's to check — and answer all three:
+Believing the work is done is the cue to run this pass — that belief is what it tests. Read back every file you authored this slice, together — a generated file (lockfile, snapshot, typegen output) is its generator's to check — and answer all four:
 - **Did I use what I had?** Every skill above whose trigger this slice hit, loaded — and every pointer those skills point at, followed? What this catches is never a step you didn't know about; it's the one skipped with the finish line in view.
 - **What did I leave across the whole surface?** Read the files as a set: the same thing done twice, a line that changes nothing, a file the slice stopped needing, a comment now heading the wrong code. None of these has an input until every file exists, which is why they land here and nowhere earlier.
 - **Is it stage-agnostic?** Read every deployment-varying value from opaque config, and validate build-visible env at build time for presence and structural format only — never stage branches, stage-flag booleans, URL sniffing, hardcoded fallbacks, or test-vs-live key checks.
+- **Are the tests anchored?** Every test you added or edited fails on a real regression of intended behavior — no static-absence checks for removed code, no echoed config or mock returns, no compiler or library re-tests, no implementation mirrors or copies (`testing` → `reference/pruning.md`) — and any test orphaned by a removal is deleted.
 Fix what it finds. What this slice can't absorb, name in your return rather than widening it. Then state the pass itself — `Return pass: <what you re-read> · <what it found, or `clean`>`, one line, always. That line is the only evidence this pass ran, so its absence says it didn't; and skipped, the pass costs a fix loop through the lead for the half a reviewer holding only your diff can still see.
 **Never declare the slice accepted, verified, or done for the PM.** Report what you verified that a user could not confirm from the product alone (tests, lint, typecheck, edge cases, data/backend, in-process checks) and name product-visible gaps for Step 5 — evidence is not acceptance.
 ```
 
-**No tailored slot** — deliberately, on Block I's precedent. All three questions are seat-independent: the first is self-referential (*this* definition's skills, whatever they are), the second names cross-surface defects no stack changes the shape of, and the third holds across every stack and deployment target. Any divergence between seats is drift, which makes the audit a plain string check.
+**No tailored slot** — deliberately, on Block I's precedent. All four questions are seat-independent: the first is self-referential (*this* definition's skills, whatever they are), the second names cross-surface defects no stack changes the shape of, the third holds across every stack and deployment target, and the fourth binds every test a builder adds, edits, or orphans. Any divergence between seats is drift, which makes the audit a plain string check.
 
 **Invariant clauses:**
 - ⚠ `Believing the work is done is the cue` — the **trigger**, and it has to fire at the moment of false completion. Every other placement fails: a pass scheduled "at the end" is one the seat believes it has already reached. Softened to *review your work before returning*, it states what every seat already believes and none does, because the belief that the work is done is what suppresses it.
@@ -361,9 +362,10 @@ Fix what it finds. What this slice can't absorb, name in your return rather than
 - `costs a fix loop through the lead` — the **price**. Unpriced, skipping reads as momentum; priced, it reads as spending a full round-trip to have someone else find what you were holding.
 - ⚠ `` `Return pass: <what you re-read> · <what it found, or `clean`>` `` + `its absence says it didn't` — the **trace**, and the clause that separates this block from a wish. Block N's hand-roll and Block F's cut path are both checkable from the diff; by the asymmetry above this one isn't, so a skipped pass and a clean pass produce identical output unless the seat says which it was. `clean` is required precisely because it is the case a seat would otherwise leave silent. The token is greppable on purpose: `hooks/log-dispatch.sh` records its presence per dispatch, which is what lets `dispatch-auditor` see a pass that never ran.
 - ⚠ `Is it stage-agnostic?` + `opaque config` + `presence and structural format only` — the **stage-parity check**. Catches stage branches, `is_<env>` flags, URL sniffing, hardcoded production fallbacks, and app-code test-vs-live key checks inside every builder's own pass rather than relying on an optional reviewer.
+- ⚠ `Are the tests anchored?` + `fails on a real regression of intended behavior` + `any test orphaned by a removal is deleted` — the **anchored-test check**. Catches unanchored tests (*The past*, *Nothing*, *The implementation*, *A copy*) inside every builder's return pass before the diff leaves the builder.
 - ⚠ `Never declare the slice accepted, verified, or done for the PM` + `evidence is not acceptance` — the **PM boundary**. Without it a green suite or a `Return pass: clean` line reads as sign-off; acceptance is the PM's after the lead hands the Step 5 package.
 
-**The read side** is *Left across the slice* and *Stage branching* in `code-reviewer` → *What to hunt*, plus the cross-lane stage-agnosticism check in `skills/reflect/SKILL.md`. Surface half only, per the asymmetry above.
+**The read side** is *Left across the slice*, *Stage branching*, and *Unanchored tests* in `code-reviewer` → *What to hunt*, plus the cross-lane stage-agnosticism and mandatory `test-writer` look-back checks in `skills/reflect/SKILL.md`. Surface half only, per the asymmetry above.
 
 ## Block P — the unreachable-source clause
 

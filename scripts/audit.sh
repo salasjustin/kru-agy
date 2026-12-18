@@ -35,7 +35,7 @@ miss=$(grep -L "## Design for what they'll actually do" agents/*.md)
 [ -z "$miss" ] || bad "missing Block R: $miss"
 [ "$(grep -c 'earn the line' agents/code-reviewer.md)" -gt 0 ] || bad "code-reviewer lost the comment read side"
 [ "$(grep -c 'comment bar' skills/lead/SKILL.md)" -gt 0 ] || bad "lead lost the inline comment clause"
-for k in 'Hand-rolled past what ships' 'Left across the slice'; do
+for k in 'Hand-rolled past what ships' 'Left across the slice' 'Stage branching' 'Unanchored tests'; do
   grep -q "$k" agents/code-reviewer.md || bad "code-reviewer lost read-side bullet '$k'"
 done
 [ "$(grep -l 'before you write around it' agents/*.md)" = "$(grep -l 'The return pass' agents/*.md)" ] \
