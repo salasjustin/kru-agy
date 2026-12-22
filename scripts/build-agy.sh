@@ -185,7 +185,8 @@ RUNTIME_SCRIPTS = ["scripts/kru-store.sh", "scripts/kru-merge-lines.sh"]
 LEGAL = ["LICENSE", "NOTICE", "VERSION"]
 
 ROSTER_MODEL_START = "## Model tiers\n"
-ROSTER_MODEL_END = "Fable 5 is the premium tier"
+ROSTER_MODEL_END = "Fable N is the premium tier"
+ROSTER_MODEL_END_RE = r"Fable [0-9]+(?:\.[0-9]+)* is the premium tier"
 
 NO_HOOKS = False
 FORCE = False
@@ -288,17 +289,17 @@ def roster_model_section():
 
 def roster_models(text):
     starts = [m.start() for m in re.finditer(r"(?m)^" + re.escape(ROSTER_MODEL_START), text)]
-    ends = [m.start() for m in re.finditer(r"(?m)^" + re.escape(ROSTER_MODEL_END), text)]
+    ends = [m.start() for m in re.finditer(r"(?m)^" + ROSTER_MODEL_END_RE, text)]
     if len(starts) != 1 or len(ends) != 1 or ends[0] < starts[0]:
         die(f"ROSTER.md: the model section needs one {ROSTER_MODEL_START.strip()!r} heading followed by one "
             f"paragraph starting {ROSTER_MODEL_END!r} (found {len(starts)} and {len(ends)}); "
-            "update ROSTER_MODEL_START / ROSTER_MODEL_END in scripts/build-agy.sh to match ROSTER.md")
+            "update ROSTER_MODEL_START / ROSTER_MODEL_END_RE in scripts/build-agy.sh to match ROSTER.md")
     blank = re.compile(r"\n[ \t]*\n").search(text, ends[0])
     start, end = starts[0], (blank.start() + 1 if blank else len(text))
     between = text[start + len(ROSTER_MODEL_START):ends[0]]
     if re.search(r"(?m)^#{1,6} ", between):
         die(f"ROSTER.md: a heading sits between {ROSTER_MODEL_START.strip()!r} and the paragraph starting "
-            f"{ROSTER_MODEL_END!r}; update ROSTER_MODEL_START / ROSTER_MODEL_END in scripts/build-agy.sh")
+            f"{ROSTER_MODEL_END!r}; update ROSTER_MODEL_START / ROSTER_MODEL_END_RE in scripts/build-agy.sh")
     return text[:start] + roster_model_section() + text[end:]
 
 DOC_TRANSFORMS = {"ROSTER.md": roster_models}
