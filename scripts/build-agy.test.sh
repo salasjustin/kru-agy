@@ -59,7 +59,7 @@ check "opus seats map to pro and sonnet/haiku seats map to flash" '[ "$(grep -l 
 # model and tool mapping edge cases on a temp source copy
 src="$sandbox/src"; mkdir -p "$src"
 (cd "$root" && git ls-files -z --cached --others --exclude-standard | tar --null -T - -cf -) | tar -C "$src" -xf -
-sed -i 's/^model: claude-opus-5-5$/model: claude-sonnet-5-5/' "$src/agents/stripe-specialist.md"
+sed -i 's/^model: claude-opus-\([0-9]*-[0-9]*\)$/model: claude-sonnet-\1/' "$src/agents/stripe-specialist.md"
 sed -i 's/^model: .*/model: gemini-4-neon/' "$src/agents/paypal-specialist.md"
 sed -i '/^model: /d' "$src/agents/node-developer.md"
 sed -i 's/^model: .*/model: pro/' "$src/agents/python-developer.md"
