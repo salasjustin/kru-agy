@@ -81,12 +81,20 @@ sed -i 's/^tools:.*/tools:/' "$src/agents/hono-builder.md"
 msg=$(bash "$src/scripts/build-agy.sh" "$sandbox/emptytools" 2>&1); c=$?
 check "seat with explicit empty tools fails instead of escalating to default builder tools" '[ "$c" -eq 1 ] && printf "%s" "$msg" | grep -q "has an Antigravity name"' "exit $c: $msg"
 cp "$root/agents/hono-builder.md" "$src/agents/hono-builder.md"
+# the closing anchor takes any Fable version, and a ROSTER.md without it fails instead of shipping the Claude table
+sed -i 's/^Fable [0-9.]* is the premium tier/Fable 6 is the premium tier/' "$src/ROSTER.md"
+bash "$src/scripts/build-agy.sh" "$sandbox/fable6" >/dev/null 2>&1; c=$?
+check "a closing paragraph naming another Fable version is swapped out" '! cmp -s "$src/ROSTER.md" "$root/ROSTER.md" && [ "$c" -eq 0 ] && grep -q "Antigravity takes three model tiers" "$sandbox/fable6/ROSTER.md" && ! grep -q "premium tier" "$sandbox/fable6/ROSTER.md"' "exit $c"
+sed -i 's/^Fable [0-9.]* is the premium tier/The premium tier/' "$src/ROSTER.md"
+msg=$(bash "$src/scripts/build-agy.sh" "$sandbox/noanchor" 2>&1); c=$?
+check "a source ROSTER.md without the closing paragraph fails the build and says so" '[ "$c" -eq 1 ] && printf "%s" "$msg" | grep -qF "paragraph starting '"'"'Fable N is the premium tier'"'"'" && [ ! -e "$sandbox/noanchor" ]' "exit $c: $msg"
+cp "$root/ROSTER.md" "$src/ROSTER.md"
 
 # prose rewrites and support files
 check "backticked Claude tool names in prose become Antigravity tool names without invalid tool names" '! grep -rq "\`Agent\`\|\`Bash\`\|\`Read\`\|\`Grep\`\|\`WebFetch\`\|\`NotebookEdit\`\|\`SendMessage\`\|\`TaskCreate\`\|\`TodoWrite\`\|\`Explore\`\|grep_files\|read_url_content\|notebook_edit" "$out/skills/lead" "$out/agents" "$out/SOURCES.md" && grep -q "\`invoke_subagent\`" "$out/skills/lead/references/dispatch-brief.md" && grep -q "\`send_message\`" "$out/skills/lead/references/dispatch-brief.md" && grep -q "\`rg\`" "$out/agents/visual-reviewer.md" && grep -q "\`search_web\`" "$out/SOURCES.md"'
 check "Claude Code's own surface skills keep their own vocabulary" 'grep -q "\`Bash\`\|session_id" "$out/skills/claude-code-delegation/SKILL.md" && grep -q "removes \`Read\`" "$out/skills/go/reference/versions.md"'
 check "payload and dispatch field names rewritten and CLAUDE_PLUGIN_ROOT gone" '! grep -rq "CLAUDE_PLUGIN_ROOT" "$out/skills" "$out/agents" "$out/references" && ! grep -rqE "\b(tool_input|transcript_path|hook_event_name|stop_hook_active|subagent_type)\b" "$out/agents" "$out/references"'
-check "ROSTER.md uses Antigravity tier table, built-ins and SubagentStop note" 'grep -q "Antigravity takes three model tiers" "$out/ROSTER.md" && grep -q "Built-ins: \`research\`" "$out/ROSTER.md" && grep -q "log-return\.sh. is not wired" "$out/ROSTER.md" && ! grep -q "The SubagentStop hook" "$out/ROSTER.md" && ! grep -q "claude-opus-5-5" "$out/ROSTER.md"'
+check "ROSTER.md uses Antigravity tier table, built-ins and SubagentStop note" 'grep -q "Antigravity takes three model tiers" "$out/ROSTER.md" && grep -q "Built-ins: \`research\`" "$out/ROSTER.md" && grep -q "log-return\.sh. is not wired" "$out/ROSTER.md" && ! grep -q "The SubagentStop hook" "$out/ROSTER.md" && ! grep -qE "claude-(opus|sonnet|haiku|fable)|premium tier" "$out/ROSTER.md"'
 check "support files and self-contained agy-adapter.sh are in tree with no codex files or tests" '[ -f "$out/references/routing.md" ] && [ -f "$out/ROSTER.md" ] && [ -f "$out/scripts/kru-store.sh" ] && [ -f "$out/hooks/agy-adapter.sh" ] && [ ! -e "$out/hooks/codex-adapter.sh" ] && [ -z "$(find "$out" -name "*.test.sh")" ]'
 
 # hooks.json
