@@ -24,6 +24,7 @@ from pathlib import Path
 
 REPO = Path(os.environ["KRU_REPO"])
 MARKER = ".kru-agy-build"           # a tree this script made; the only kind it replaces
+SHORT_ROOT = "<kru>"                # stands for a known install path in a body that path would push past BODY_CAP
 ROOT_TOKEN = "<plugin-root>"        # stands for the plugin directory until an install/root knows it
 PLUGIN_DIR = ".gemini/config/plugins/kru"
 BODY_CAP = 24000                    # Antigravity drops a skill body past 24,000 bytes silently
@@ -395,6 +396,10 @@ def build_skills(out, root):
         text = skill_head(fm, manual) + body
         if root == ROOT_TOKEN and ROOT_TOKEN in text and "install dir" not in text:
             text = prepend_note(text, ROOT_NOTE)
+        # a long install path repeated through a body can push it past the cap: name the path once instead
+        if root != ROOT_TOKEN and root in body and len(split_fm(text, rel)[1].encode()) > BODY_CAP:
+            text = prepend_note(skill_head(fm, manual) + body.replace(root, SHORT_ROOT),
+                                f"`{SHORT_ROOT}` below is `{root}`, the kru plugin directory.\n\n")
         check_cap(sdir.name, len(split_fm(text, rel)[1].encode()))
         write(out / rel, text)
 
@@ -800,7 +805,7 @@ def check(out):
         for old, _ in REWORDS.get(rel, []):
             if old in text:
                 fail(f"{rel}: a Claude-only passage is left: {old[:50]!r}")
-    ref = re.compile(re.escape(root) + r"/([A-Za-z0-9_][A-Za-z0-9_./-]*)")
+    ref = re.compile(f"(?:{re.escape(root)}|{re.escape(SHORT_ROOT)})" + r"/([A-Za-z0-9_][A-Za-z0-9_./-]*)")
     for f in scan:
         if not f.is_file() or not is_text(f):
             continue

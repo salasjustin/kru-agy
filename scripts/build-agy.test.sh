@@ -120,6 +120,10 @@ mkdir -p "$src/skills/zz-big"
 bigskill() {
   { printf -- '---\nname: zz-big\ndescription: a skill for the size test\n---\n'; head -c $(($1 - 1)) /dev/zero | tr '\0' 'a'; echo; } > "$src/skills/zz-big/SKILL.md"
 }
+{ printf -- '---\nname: zz-big\ndescription: a skill for the size test\n---\n'; head -c 23000 /dev/zero | tr '\0' 'a'; for _ in $(seq 20); do printf '\n`${CLAUDE_PLUGIN_ROOT}/VERSION`'; done; echo; } > "$src/skills/zz-big/SKILL.md"
+long="$sandbox/a-long-install-path-that-repeats-through-the-body"
+msg=$(bash "$src/scripts/build-agy.sh" --root "$long" "$long" 2>&1); c=$?
+check "a body the install path would push over the cap names that path once" '[ "$c" -eq 0 ] && [ "$(grep -cF "$long" "$long/skills/zz-big/SKILL.md")" = 1 ] && [ "$(grep -cF "<kru>/VERSION" "$long/skills/zz-big/SKILL.md")" = 20 ] && ! grep -qF "<kru>" "$long/skills/tdd/SKILL.md"' "exit $c: $msg"
 bigskill 24000
 msg=$(bash "$src/scripts/build-agy.sh" "$sandbox/big24" 2>&1); c=$?
 check "a skill body of exactly 24000 bytes builds" '[ "$c" -eq 0 ] && [ -f "$sandbox/big24/skills/zz-big/SKILL.md" ]' "exit $c: $msg"
