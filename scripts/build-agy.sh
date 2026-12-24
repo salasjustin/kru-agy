@@ -148,9 +148,9 @@ REWORDS = {
     ],
     "skills/reflect/SKILL.md": [
         ("4. **Dispatch in waves, parallel inside a wave.** Every seat in a wave goes out in a single message; the next wave waits.",
-         "4. **Dispatch in waves, parallel inside a wave.** Dispatch every seat in a wave in one turn via `invoke_subagent` (`TypeName`, `Role`, `Prompt`), or fan out across lanes with `run_workflow`; the next wave waits."),
-        ("This binds however reflect is invoked, `claude -p` included: a headless caller has no record but the last message, and reads `.result` from it.",
-         "This binds however reflect is invoked, headless `antigravity acp` runs included: a non-interactive caller has no record but the final message."),
+         "4. **Dispatch in waves, parallel inside a wave.** Dispatch every seat in a wave in one turn via `invoke_subagent`, or fan out across lanes with `run_workflow`; the next wave waits."),
+        ("This binds however reflect is invoked: a `claude -p` caller has only the last message, as `.result`.",
+         "A headless `antigravity acp` caller has only the last message."),
     ],
     "SOURCES.md": [
         ("| **Orchestration / harness mechanics** (the `lead` skill's own stack: subagent dispatch + context isolation, worktrees, the task tools (`TaskCreate` · `TodoWrite`), `SendMessage`/resume semantics, model tiers, plugin-root resolution, skill invocation, parallel tool calls, hooks/permissions) → **`lead`** | **`claude-code-guide`** (built-in agent) → the **Claude Code + Agent SDK docs** (`code.claude.com/docs`; hooks at `code.claude.com/docs/en/hooks`) → the **`claude-api` skill** for model ids/pricing/tool-use/caching → **`writing-for-agents`** for any document handed to an agent | The one seat whose stack isn't a framework: everything the lead *does* is harness behavior, so *official sources first* binds it like any builder. Reach for this before asserting a harness fact (what a subagent can spawn, what `SendMessage` reuses, what a worktree isolates, what `${CLAUDE_PLUGIN_ROOT}` resolves to on web) and before a **model-tier choice** in a dispatch — \"cheap for mechanical checks, capable for judgment\" is a routing decision with prices behind it, and `claude-api` holds the current ids and rates. `claude-code-guide` is a built-in, same category as `Explore`/`Plan`: **check for a running or recent one and continue it via `SendMessage`** rather than spawning a second.",
