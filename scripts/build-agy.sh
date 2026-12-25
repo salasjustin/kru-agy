@@ -99,7 +99,6 @@ OWN_VOCABULARY = (
     "skills/claude-code-delegation/",
     "skills/eval-review/",
     "skills/update/",
-    "skills/sky/",
     "skills/go/reference/versions.md",
 )
 

@@ -42,7 +42,7 @@ Unlike harnesses that stub out `reflect` and `text-fix`, Antigravity runs both n
 | orchestration tools | `SendMessage`, `AskUserQuestion`, `TaskCreate`/`TaskUpdate`/`TaskList`/`TaskGet`/`TodoWrite`, `TaskOutput`/`TaskStop`, `Explore` | `send_message`, `ask_question`, `update_steps`, `manage_task`, `research` |
 | payload/dispatch fields | `session_id`, `stop_hook_active`, `tool_name`, `tool_input`, `transcript_path`, `hook_event_name`, `subagent_type` | `conversationId`, `continuationActive`, `toolCall.name`, `toolCall.args`, `transcriptPath`, `hookEventName`, `TypeName` |
 
-Skills whose own subject uses those names (`workers-best-practices`, `agents-sdk`, `cloudflare`, `durable-objects`, `nextjs-on-cloudflare`, `claude-code-delegation`, `eval-review`, `update`, `sky`, `go/reference/versions.md`) skip the tool/field rewrites.
+Skills whose own subject uses those names (`workers-best-practices`, `agents-sdk`, `cloudflare`, `durable-objects`, `nextjs-on-cloudflare`, `claude-code-delegation`, `eval-review`, `update`, `go/reference/versions.md`) skip the tool/field rewrites.
 
 Targeted passages in `REWORDS` must match verbatim in their source files; if an upstream change moves one, the build fails loudly so it is updated instead of silently shipping Claude wording.
 
