@@ -110,13 +110,11 @@ ROOT_NOTE = ("`<plugin-root>` below is the kru plugin directory: the one that ho
 REWORDS = {
     "agents/dispatch-auditor.md": [
         ("The SubagentStop hook (`hooks/log-return.sh`) removes the ledger when you stop, and its absence is how the Stop hook reads *audited*.",
-         "Antigravity has no `SubagentStop` event, so `hooks/log-return.sh` is not wired and nothing removes the ledger when you stop."),
+         "The `Stop` hook (`hooks/log-return.sh`, which runs for a seat here) removes the ledger when you stop, and its absence is how the lead's own `Stop` hook reads *audited*."),
     ],
     "ROSTER.md": [
-        ("`hooks/log-return.sh` keeps a Block O seat running once when it stops without its `Return pass:` line and logs an `event: \"return\"` line if it still does; ",
-         "`hooks/log-return.sh` is not wired here, since Antigravity has no `SubagentStop` event; "),
         ("The SubagentStop hook (`hooks/log-return.sh`) deletes the ledger when the seat stops, as its completion mark (absence == audited).",
-         "Antigravity has no `SubagentStop` event, so `hooks/log-return.sh` is not wired and nothing deletes the ledger when a seat stops."),
+         "The `Stop` hook (`hooks/log-return.sh`, which runs for a seat here) deletes the ledger when the seat stops, as its completion mark (absence == audited)."),
         ("Built-ins: `Explore` (codebase mapping), `Plan` (architecture).",
          "Built-ins: `research` (read-only codebase mapping, `flash` for broad sweeps), `self` (full-capability subagent)."),
     ],
@@ -124,7 +122,7 @@ REWORDS = {
         ("The lead never runs the bundled Claude Code `design` skill (designer loads), mockups, or a design step.",
          "The lead never runs mockups or a design step (designer loads)."),
         ("It binds you too, and your stack is Claude Code itself. Subagent dispatch and context isolation,\nworktrees, model selection, skill invocation, parallel tool calls",
-         "It binds you too, and your stack is Antigravity itself. Subagent dispatch (`invoke_subagent`),\nmulti-agent fan-outs (`run_workflow`), read-only sweeps (`research` on `flash`), live worklists\n(`update_steps`), batched edits (`edit_file` `Edits`), model tiers (`pro`/`flash`/`inherit`), and\nskill invocation"),
+         "It binds you too, and your stack is Antigravity itself. Subagent dispatch (`invoke_subagent`),\nmulti-agent fan-outs (`run_workflow`), read-only sweeps (`research` on `flash`), live worklists\n(`update_steps`), batched edits (`edit_file` `Edits`), model tiers (`pro`/`flash`/`flash_lite`/`inherit`), and\nskill invocation"),
         ("Keep a running worklist in the task tools (`TaskCreate` ·\n`TaskUpdate`, or `TodoWrite` where those are off).",
          "Keep a running worklist with `update_steps`. Use `run_workflow` for multi-seat or multi-file\nfan-outs, and `invoke_subagent` with `TypeName: \"research\"` and `Model: \"flash\"` for broad\nread-only sweeps."),
         ("A repo that has run **`skills/setup/SKILL.md`** carries its **answers** in `.agents/rules/kru.md` (imported by `.claude/CLAUDE.md` and pointed to from `AGENTS.md`; older repos carry them directly in `.claude/CLAUDE.md`) — already in your context before you loaded this skill, written in the repo's own voice and stamped with the plugin version they came from.",
@@ -154,16 +152,17 @@ REWORDS = {
     ],
     "SOURCES.md": [
         ("| **Orchestration / harness mechanics** (the `lead` skill's own stack: subagent dispatch + context isolation, worktrees, the task tools (`TaskCreate` · `TodoWrite`), `SendMessage`/resume semantics, model tiers, plugin-root resolution, skill invocation, parallel tool calls, hooks/permissions) → **`lead`** | **`claude-code-guide`** (built-in agent) → the **Claude Code + Agent SDK docs** (`code.claude.com/docs`; hooks at `code.claude.com/docs/en/hooks`) → the **`claude-api` skill** for model ids/pricing/tool-use/caching → **`writing-for-agents`** for any document handed to an agent | The one seat whose stack isn't a framework: everything the lead *does* is harness behavior, so *official sources first* binds it like any builder. Reach for this before asserting a harness fact (what a subagent can spawn, what `SendMessage` reuses, what a worktree isolates, what `${CLAUDE_PLUGIN_ROOT}` resolves to on web) and before a **model-tier choice** in a dispatch — \"cheap for mechanical checks, capable for judgment\" is a routing decision with prices behind it, and `claude-api` holds the current ids and rates. `claude-code-guide` is a built-in, same category as `Explore`/`Plan`: **check for a running or recent one and continue it via `SendMessage`** rather than spawning a second.",
-         "| **Orchestration / harness mechanics** (the `lead` skill's own stack: `invoke_subagent`, `run_workflow`, `research` sweeps, `update_steps`, `send_message`, model tiers `pro`/`flash`/`inherit`, plugin-root resolution, skill invocation, hooks/permissions) → **`lead`** | **`antigravity-guide`** (built-in skill) → **`agy-customizations`** (plugins, skills, hooks, agents) → **`run-workflow`** (multi-agent Python workflows) → **`writing-for-agents`** for any document handed to an agent | The one seat whose stack isn't a framework: everything the lead *does* is harness behavior, so *official sources first* binds it like any builder. Reach for this before asserting a harness fact (what `invoke_subagent` can spawn, what `send_message` reuses, what `Workspace` isolates, how plugins and hooks load) and before picking a **model tier** (`pro`, `flash`, `inherit`) in a dispatch."),
+         "| **Orchestration / harness mechanics** (the `lead` skill's own stack: `invoke_subagent`, `run_workflow`, `research` sweeps, `update_steps`, `send_message`, model tiers `pro`/`flash`/`flash_lite`/`inherit`, plugin-root resolution, skill invocation, hooks/permissions) → **`lead`** | **`antigravity-guide`** (built-in skill) → **`agy-customizations`** (plugins, skills, hooks, agents) → **`run-workflow`** (multi-agent Python workflows) → **`writing-for-agents`** for any document handed to an agent | The one seat whose stack isn't a framework: everything the lead *does* is harness behavior, so *official sources first* binds it like any builder. Reach for this before asserting a harness fact (what `invoke_subagent` can spawn, what `send_message` reuses, what `Workspace` isolates, how plugins and hooks load) and before picking a **model tier** (`pro`, `flash`, `inherit`) in a dispatch."),
     ],
 }
 
-TIERS = ("pro", "flash", "inherit")
+TIERS = ("pro", "flash", "flash_lite", "inherit")
 EVENTS = ("SessionStart", "PreToolUse", "PostToolUse", "PreInvocation", "PostInvocation", "Stop")
 FLAT_EVENTS = ("SessionStart", "PreInvocation", "PostInvocation", "Stop")
 WRITE_GROUP = "write_to_file|write_file|replace_file_content|edit_file|notebook_edit|run_command"
 
-# hooks wired into Antigravity's hooks.json (SubagentStop has no Antigravity event, so log-return is omitted)
+# hooks wired into Antigravity's hooks.json. it has no SubagentStop: Stop fires for a seat too, and the
+# adapter runs log-return there and the session hooks for the lead only
 HOOKS = [
     ("SessionStart", None, "setup-nudge", [], 10),
     ("SessionStart", None, "lead-first", [], 10),
@@ -172,12 +171,14 @@ HOOKS = [
     ("PreToolUse", "*", "require-lead", [], 10),
     ("PreToolUse", "invoke_subagent", "check-handoff", [], 10),
     ("PreToolUse", WRITE_GROUP, "brainstorm-guard", [], 10),
+    ("PostToolUse", "invoke_subagent", "record-seat", [], 10),
     ("PostToolUse", "invoke_subagent", "log-dispatch", [], 10),
     ("PostToolUse", "run_command|read_file", "record-read", [], 10),
+    ("Stop", None, "log-return", [], 10),
     ("Stop", None, "nudge-audit", [], 10),
     ("Stop", None, "store-sync", ["stop"], 30),
 ]
-ADAPTER_HOOKS = ("record-prompt", "record-read")
+ADAPTER_HOOKS = ("record-prompt", "record-read", "record-seat")
 
 ROOT_DOCS = ["ROSTER.md", "SOURCES.md", "TRACKER.md", "PREFERENCES.md"]
 COPY_DIRS = ["references", "scripts/asset"]
@@ -267,10 +268,10 @@ def rewrite_root(text, root):
     return text.replace("${CLAUDE_PLUGIN_ROOT}", root).replace("$CLAUDE_PLUGIN_ROOT", root)
 
 def agy_model(model):
-    """a seat's Claude model id as Antigravity's Gemini tier: opus -> pro, sonnet/haiku -> flash."""
+    """a seat's Claude model id as Antigravity's Gemini tier: opus -> pro, sonnet -> flash, haiku -> flash_lite."""
     m = re.fullmatch(r"(?:claude-)?(opus|sonnet|haiku)(?:-[0-9][0-9.-]*)?", (model or "").strip())
     if m:
-        return "pro" if m.group(1) == "opus" else "flash"
+        return {"opus": "pro", "sonnet": "flash", "haiku": "flash_lite"}[m.group(1)]
     return model.strip() if (model or "").strip() in TIERS else "inherit"
 
 def roster_model_section():
@@ -281,9 +282,10 @@ def roster_model_section():
     rows = ["| `model:` | seats |", "|---|---|"]
     rows += [f"| `{t}` | {', '.join('`' + s + '`' for s in names)} |" for t, names in tiers.items() if names]
     return (ROSTER_MODEL_START + "\n"
-            "Antigravity takes three model tiers and no model id: `pro`, `flash` and `inherit`. In this build a seat "
-            "that Claude Code pins to an Opus model runs on `pro`, one pinned to a Sonnet or Haiku model runs on "
-            "`flash`, and one with no pin inherits. The seat's `effort:` and `experimental:` carry over as they are. "
+            "Antigravity takes four model tiers, `pro`, `flash`, `flash_lite` and `inherit`, and skips a seat that "
+            "names a model id. In this build a seat that Claude Code pins to an Opus model runs on `pro`, one pinned "
+            "to a Sonnet model runs on `flash`, one pinned to a Haiku model runs on `flash_lite`, and one with no pin "
+            "inherits. A tier fixes the reasoning effort, so a seat's `effort:` is dropped. "
             "The lead runs on the session's model.\n\n"
             + "\n".join(rows) + "\n")
 
@@ -429,7 +431,7 @@ def seat_head(name, desc, fm, fm_text):
         tools = list(DEFAULT_SEAT_TOOLS)
     lines += ["tools:"] + [f"  - {t}" for t in tools]
     lines += ["subagent: true", "mainAgent: false", f"model: {agy_model(fm.get('model'))}"]
-    kept = keep_keys(fm_text, ("effort", "experimental"))
+    kept = keep_keys(fm_text, ("experimental",))
     if kept:
         lines.append(kept)
     return "\n".join(lines) + "\n---\n"
@@ -722,7 +724,7 @@ def check(out):
         if fm.get("subagent") != "true" or fm.get("mainAgent") != "false":
             fail(f"{where}: needs subagent: true and mainAgent: false")
         if fm.get("model") not in TIERS:
-            fail(f"{where}: model {fm.get('model')!r} is not pro, flash or inherit")
+            fail(f"{where}: model {fm.get('model')!r} is not one of {', '.join(TIERS)}")
         tools = fm_list(head, "tools")
         tools_ok = bool(tools and tools[0] and tools[1])
         if not tools_ok:
@@ -740,8 +742,10 @@ def check(out):
             expected_tools = seat_tools(sfm["tools"]) if "tools" in sfm else list(DEFAULT_SEAT_TOOLS)
             if tools_ok and tools[1] != expected_tools:
                 fail(f"{where}: tools are not the source's, in Antigravity names")
-            if keep_keys(head, ("effort", "experimental")) != keep_keys(sfm_text, ("effort", "experimental")):
-                fail(f"{where}: effort or experimental differs from the source")
+            if keep_keys(head, ("experimental",)) != keep_keys(sfm_text, ("experimental",)):
+                fail(f"{where}: experimental differs from the source")
+            if "effort" in fm:
+                fail(f"{where}: effort has no effect in Antigravity, where the tier fixes it")
     roster = out / "ROSTER.md"
     if roster.is_file() and roster_model_section() not in roster.read_text(encoding="utf-8"):
         fail("ROSTER.md: model section is not the one the seat tiers give")

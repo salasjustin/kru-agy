@@ -48,13 +48,14 @@ check "SOURCES.md orchestration row names antigravity-guide, agy-customizations 
 
 # seats
 seat_head() { sed -n '2,/^---$/p' "$1" | sed '$d'; }
-check "read-only seat has YAML tools list, subagent: true, mainAgent: false, pro tier, effort and cacheTtl" '[ "$(seat_head "$out/agents/code-reviewer.md" | grep -v "^description:")" = "$(printf "%s\n" "name: code-reviewer" "tools:" "  - read_file" "  - run_command" "  - manage_task" "  - search_web" "subagent: true" "mainAgent: false" "model: pro" "effort: high" "experimental:" "  cacheTtl: \"1h\"")" ]' "$(seat_head "$out/agents/code-reviewer.md" | grep -v '^description:')"
+check "read-only seat has YAML tools list, subagent: true, mainAgent: false, pro tier and cacheTtl, with the effort dropped" '[ "$(seat_head "$out/agents/code-reviewer.md" | grep -v "^description:")" = "$(printf "%s\n" "name: code-reviewer" "tools:" "  - read_file" "  - run_command" "  - manage_task" "  - search_web" "subagent: true" "mainAgent: false" "model: pro" "experimental:" "  cacheTtl: \"1h\"")" ]' "$(seat_head "$out/agents/code-reviewer.md" | grep -v '^description:')"
 check "read-only seat without Bash gets only read_file and search_web" '[ "$(seat_head "$out/agents/conversion-copywriter.md" | grep -v "^description:")" = "$(printf "%s\n" "name: conversion-copywriter" "tools:" "  - read_file" "  - search_web" "subagent: true" "mainAgent: false" "model: pro")" ]' "$(seat_head "$out/agents/conversion-copywriter.md" | grep -v '^description:')"
 check "seat without tools line gets Antigravity default builder tools" '[ "$(seat_head "$out/agents/react-ui-builder.md" | grep -v "^description:")" = "$(printf "%s\n" "name: react-ui-builder" "tools:" "  - read_file" "  - edit_file" "  - write_file" "  - run_command" "  - manage_task" "  - search_web" "subagent: true" "mainAgent: false" "model: pro" "experimental:" "  cacheTtl: \"1h\"")" ]' "$(seat_head "$out/agents/react-ui-builder.md" | grep -v '^description:')"
-check "every seat uses pro or flash tier and no Claude model id" '[ "$(grep -l "^subagent: true$" "$out"/agents/*.md | wc -l | tr -d " ")" = "$seats" ] && [ "$(grep -l "^mainAgent: false$" "$out"/agents/*.md | wc -l | tr -d " ")" = "$seats" ] && ! grep -q "^model: claude" "$out"/agents/*.md && [ "$(grep -h "^model: " "$out"/agents/*.md | grep -cE "^model: (pro|flash)$")" = "$seats" ]'
+check "every seat uses a pro, flash or flash_lite tier, no effort and no Claude model id" '[ "$(grep -l "^subagent: true$" "$out"/agents/*.md | wc -l | tr -d " ")" = "$seats" ] && [ "$(grep -l "^mainAgent: false$" "$out"/agents/*.md | wc -l | tr -d " ")" = "$seats" ] && ! grep -q "^model: claude" "$out"/agents/*.md && [ "$(grep -h "^model: " "$out"/agents/*.md | grep -cE "^model: (pro|flash|flash_lite)$")" = "$seats" ] && ! grep -q "^effort:" "$out"/agents/*.md'
 opus=$(grep -l '^model: claude-opus' "$root"/agents/*.md | wc -l | tr -d ' ')
-light=$(grep -lE '^model: claude-(sonnet|haiku)' "$root"/agents/*.md | wc -l | tr -d ' ')
-check "opus seats map to pro and sonnet/haiku seats map to flash" '[ "$(grep -l "^model: pro$" "$out"/agents/*.md | wc -l | tr -d " ")" = "$opus" ] && [ "$(grep -l "^model: flash$" "$out"/agents/*.md | wc -l | tr -d " ")" = "$light" ]'
+sonnet=$(grep -l '^model: claude-sonnet' "$root"/agents/*.md | wc -l | tr -d ' ')
+haiku=$(grep -l '^model: claude-haiku' "$root"/agents/*.md | wc -l | tr -d ' ')
+check "opus seats map to pro, sonnet seats to flash and haiku seats to flash_lite" '[ "$(grep -l "^model: pro$" "$out"/agents/*.md | wc -l | tr -d " ")" = "$opus" ] && [ "$(grep -l "^model: flash$" "$out"/agents/*.md | wc -l | tr -d " ")" = "$sonnet" ] && [ "$(grep -l "^model: flash_lite$" "$out"/agents/*.md | wc -l | tr -d " ")" = "$haiku" ]'
 
 # model and tool mapping edge cases on a temp source copy
 src="$sandbox/src"; mkdir -p "$src"
@@ -69,7 +70,7 @@ sed -i '/^model:/a tools: Read, Write, Edit, MultiEdit, Bash, Grep, Glob, Skill,
 printf '\nUse `NotebookEdit` for notebooks.\n' >> "$src/agents/hono-builder.md"
 msg=$(bash "$src/scripts/build-agy.sh" "$sandbox/maps" 2>&1); c=$?
 mod() { sed -n 's/^model: //p' "$sandbox/maps/agents/$1.md"; }
-check "model tier mapping covers sonnet, haiku, unknown, absent and explicit tiers" '[ "$c" -eq 0 ] && [ "$(mod stripe-specialist)" = flash ] && [ "$(mod zig-developer)" = flash ] && [ "$(mod paypal-specialist)" = inherit ] && [ "$(mod node-developer)" = inherit ] && [ "$(mod python-developer)" = pro ] && [ "$(mod express-builder)" = inherit ] && [ "$(mod cloudflare-builder)" = pro ]' "exit $c: $msg"
+check "model tier mapping covers sonnet, haiku, unknown, absent and explicit tiers" '[ "$c" -eq 0 ] && [ "$(mod stripe-specialist)" = flash ] && [ "$(mod zig-developer)" = flash_lite ] && [ "$(mod paypal-specialist)" = inherit ] && [ "$(mod node-developer)" = inherit ] && [ "$(mod python-developer)" = pro ] && [ "$(mod express-builder)" = inherit ] && [ "$(mod cloudflare-builder)" = pro ]' "exit $c: $msg"
 tools_of() { seat_head "$sandbox/maps/agents/$1.md" | sed -n '/^tools:/,/^[a-z]*:/p' | grep '^  - ' | sed 's/^  - //' | tr '\n' ' '; }
 check "seat tool names map cleanly, dedupe and drop Skill, NotebookEdit and mcp__ tools" '[ "$(tools_of hono-builder)" = "read_file write_file edit_file run_command manage_task search_web invoke_subagent " ]' "[$(tools_of hono-builder)]"
 check "NotebookEdit in prose rewrites to edit_file" 'grep -q "Use \`edit_file\` for notebooks\." "$sandbox/maps/agents/hono-builder.md" && ! grep -q "NotebookEdit\|notebook_edit" "$sandbox/maps/agents/hono-builder.md"'
@@ -84,7 +85,7 @@ cp "$root/agents/hono-builder.md" "$src/agents/hono-builder.md"
 # the closing anchor takes any Fable version, and a ROSTER.md without it fails instead of shipping the Claude table
 sed -i 's/^Fable [0-9.]* is the premium tier/Fable 6 is the premium tier/' "$src/ROSTER.md"
 bash "$src/scripts/build-agy.sh" "$sandbox/fable6" >/dev/null 2>&1; c=$?
-check "a closing paragraph naming another Fable version is swapped out" '! cmp -s "$src/ROSTER.md" "$root/ROSTER.md" && [ "$c" -eq 0 ] && grep -q "Antigravity takes three model tiers" "$sandbox/fable6/ROSTER.md" && ! grep -q "premium tier" "$sandbox/fable6/ROSTER.md"' "exit $c"
+check "a closing paragraph naming another Fable version is swapped out" '! cmp -s "$src/ROSTER.md" "$root/ROSTER.md" && [ "$c" -eq 0 ] && grep -q "Antigravity takes four model tiers" "$sandbox/fable6/ROSTER.md" && ! grep -q "premium tier" "$sandbox/fable6/ROSTER.md"' "exit $c"
 sed -i 's/^Fable [0-9.]* is the premium tier/The premium tier/' "$src/ROSTER.md"
 msg=$(bash "$src/scripts/build-agy.sh" "$sandbox/noanchor" 2>&1); c=$?
 check "a source ROSTER.md without the closing paragraph fails the build and says so" '[ "$c" -eq 1 ] && printf "%s" "$msg" | grep -qF "paragraph starting '"'"'Fable N is the premium tier'"'"'" && [ ! -e "$sandbox/noanchor" ]' "exit $c: $msg"
@@ -94,15 +95,17 @@ cp "$root/ROSTER.md" "$src/ROSTER.md"
 check "backticked Claude tool names in prose become Antigravity tool names without invalid tool names" '! grep -rq "\`Agent\`\|\`Bash\`\|\`Read\`\|\`Grep\`\|\`WebFetch\`\|\`NotebookEdit\`\|\`SendMessage\`\|\`TaskCreate\`\|\`TodoWrite\`\|\`Explore\`\|grep_files\|read_url_content\|notebook_edit" "$out/skills/lead" "$out/agents" "$out/SOURCES.md" && grep -q "\`invoke_subagent\`" "$out/skills/lead/references/dispatch-brief.md" && grep -q "\`send_message\`" "$out/skills/lead/references/dispatch-brief.md" && grep -q "\`rg\`" "$out/agents/visual-reviewer.md" && grep -q "\`search_web\`" "$out/SOURCES.md"'
 check "Claude Code's own surface skills keep their own vocabulary" 'grep -q "\`Bash\`\|session_id" "$out/skills/claude-code-delegation/SKILL.md" && grep -q "removes \`Read\`" "$out/skills/go/reference/versions.md"'
 check "payload and dispatch field names rewritten and CLAUDE_PLUGIN_ROOT gone" '! grep -rq "CLAUDE_PLUGIN_ROOT" "$out/skills" "$out/agents" "$out/references" && ! grep -rqE "\b(tool_input|transcript_path|hook_event_name|stop_hook_active|subagent_type)\b" "$out/agents" "$out/references"'
-check "ROSTER.md uses Antigravity tier table, built-ins and SubagentStop note" 'grep -q "Antigravity takes three model tiers" "$out/ROSTER.md" && grep -q "Built-ins: \`research\`" "$out/ROSTER.md" && grep -q "log-return\.sh. is not wired" "$out/ROSTER.md" && ! grep -q "The SubagentStop hook" "$out/ROSTER.md" && ! grep -qE "claude-(opus|sonnet|haiku|fable)|premium tier" "$out/ROSTER.md"'
+check "ROSTER.md uses Antigravity tier table, built-ins and seat Stop note" 'grep -q "Antigravity takes four model tiers" "$out/ROSTER.md" && grep -q "Built-ins: \`research\`" "$out/ROSTER.md" && grep -q "The .Stop. hook (.hooks/log-return\.sh., which runs for a seat here)" "$out/ROSTER.md" && ! grep -q "The SubagentStop hook" "$out/ROSTER.md" && ! grep -qE "claude-(opus|sonnet|haiku|fable)|premium tier" "$out/ROSTER.md"'
 check "support files and self-contained agy-adapter.sh are in tree with no codex files or tests" '[ -f "$out/references/routing.md" ] && [ -f "$out/ROSTER.md" ] && [ -f "$out/scripts/kru-store.sh" ] && [ -f "$out/hooks/agy-adapter.sh" ] && [ ! -e "$out/hooks/codex-adapter.sh" ] && [ -z "$(find "$out" -name "*.test.sh")" ]'
 
 # hooks.json
 hj="$out/hooks.json"
 check "hooks.json has named set kru with expected events" 'jq -e "keys == [\"kru\"] and (.kru | keys | sort) == [\"PostToolUse\",\"PreInvocation\",\"PreToolUse\",\"SessionStart\",\"Stop\"]" "$hj" >/dev/null'
 check "flat events have no matcher or inner hooks" 'jq -e "[.kru.SessionStart[], .kru.Stop[], .kru.PreInvocation[]] | all(.type == \"command\" and (has(\"matcher\") | not) and (has(\"hooks\") | not))" "$hj" >/dev/null && jq -e ".kru.SessionStart | length == 3" "$hj" >/dev/null'
-check "tool events carry matcher groups for invoke_subagent, run_command|read_file and write group" 'jq -e ".kru.PreToolUse | map(.matcher) == [\"*\", \"invoke_subagent\", \"write_to_file|write_file|replace_file_content|edit_file|notebook_edit|run_command\"]" "$hj" >/dev/null && jq -e ".kru.PostToolUse | map(.matcher) == [\"invoke_subagent\", \"run_command|read_file\"]" "$hj" >/dev/null'
-check "all 11 hook commands run through ./hooks/agy-adapter.sh" 'jq -e "[.. | .command? // empty] | length == 11 and all(test(\"^bash \\\"\\\\./hooks/agy-adapter\\\\.sh\\\" [A-Za-z]+ [a-z-]+( [a-z]+)* \\\"\\\\.\\\"\$\"))" "$hj" >/dev/null'
+check "tool events carry matcher groups for invoke_subagent, run_command|read_file and write group" 'jq -e ".kru.PreToolUse | map(.matcher) == [\"*\", \"invoke_subagent\", \"write_to_file|write_file|replace_file_content|edit_file|notebook_edit|run_command\"]" "$hj" >/dev/null && jq -e ".kru.PostToolUse | map(.matcher) == [\"invoke_subagent\", \"invoke_subagent\", \"run_command|read_file\"]" "$hj" >/dev/null'
+check "all 13 hook commands run through ./hooks/agy-adapter.sh" 'jq -e "[.. | .command? // empty] | length == 13 and all(test(\"^bash \\\"\\\\./hooks/agy-adapter\\\\.sh\\\" [A-Za-z]+ [a-z-]+( [a-z]+)* \\\"\\\\.\\\"\$\"))" "$hj" >/dev/null'
+
+check "a seat's return is recorded on dispatch and read on Stop, before the audit nudge" 'jq -e "[.kru.PostToolUse[] | select(.matcher == \"invoke_subagent\") | .hooks[].command | select(test(\" record-seat \"))] | length == 1" "$hj" >/dev/null && jq -e "[.kru.Stop[].command | capture(\"Stop (?<h>[a-z-]+)\").h] == [\"log-return\", \"nudge-audit\", \"store-sync\"]" "$hj" >/dev/null'
 
 # --no-hooks and --root staging mode
 staged="$sandbox/staged"
@@ -168,7 +171,8 @@ mutate "read-only seat tool drift fails check" "agents/code-reviewer.md: tools a
 mutate "default builder seat tool drift fails check" "agents/react-ui-builder.md: tools are not the source's, in Antigravity names" 'edit "/^  - manage_task\$/d" agents/react-ui-builder.md'
 mutate "invalid Antigravity tool name in prose fails check" 'invalid Antigravity tool name `grep_files` left' 'printf "\nuse \`grep_files\`\n" >> skills/lead/SKILL.md'
 mutate "misspelled seat tool fails check" "tool 'run_comand' is not an Antigravity tool name" 'edit "s/^  - run_command\$/  - run_comand/" agents/code-reviewer.md'
-mutate "non-tier model fails check" "agents/code-reviewer.md: model 'claude-opus-5-5' is not pro, flash or inherit" 'edit "s/^model: pro\$/model: claude-opus-5-5/" agents/code-reviewer.md'
+mutate "non-tier model fails check" "agents/code-reviewer.md: model 'claude-opus-5-5' is not one of pro, flash, flash_lite, inherit" 'edit "s/^model: pro\$/model: claude-opus-5-5/" agents/code-reviewer.md'
+mutate "an effort line fails check" "agents/code-reviewer.md: effort has no effect in Antigravity" 'edit "s/^model: pro\$/&\neffort: high/" agents/code-reviewer.md'
 mutate "wrong tier fails check" "agents/code-reviewer.md: model 'flash' is not the one the source's" 'edit "s/^model: pro\$/model: flash/" agents/code-reviewer.md'
 mutate "stubbed reflect fails check" "skills/reflect/SKILL.md: stubbed out instead of Antigravity-native" 'printf "\nThis pass needs a Claude Code session.\n" >> skills/reflect/SKILL.md'
 mutate "Claude CLI command left in setup fails check" "skills/setup/SKILL.md: Claude-only CLI/switch 'claude mcp' left" 'printf "\nrun claude mcp list\n" >> skills/setup/SKILL.md'

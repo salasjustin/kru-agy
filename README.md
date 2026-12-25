@@ -6,7 +6,7 @@
 
 *(said “crew”)*
 
-**kru for Antigravity.** Your engineering department as an Antigravity plugin: kru's skills, its specialist seats mapped to Gemini tiers (`pro` and `flash`), native `reflect`, `text-fix` and `lead` orchestration, and kru's hooks, built for Antigravity.
+**kru for Antigravity.** Your engineering department as an Antigravity plugin: kru's skills, its specialist seats mapped to Gemini tiers (`pro`, `flash` and `flash_lite`), native `reflect`, `text-fix` and `lead` orchestration, and kru's hooks, built for Antigravity.
 
 This repository is a fork of [kru](https://github.com/ap-justin/kru) and tracks it as `upstream`. Nothing is ported by hand: `scripts/build-agy.sh` generates the Antigravity plugin from kru's own files, so an upstream merge plus a rebuild brings in every new skill and seat.
 
@@ -55,14 +55,15 @@ bash scripts/verify.sh                            # run every repo check, includ
 
 - **Every kru skill**, one level deep under `skills/<name>/SKILL.md`, all under Antigravity's 24,000-byte body cap. Manual-only skills keep `disable-model-invocation: true`.
 - **Antigravity-native `lead`, `reflect` and `text-fix`:** `lead` orchestrates with `invoke_subagent`, `run_workflow`, read-only `research` sweeps (`flash`), `update_steps` and batched `edit_file` edits. `reflect` fans out stack seats natively over `invoke_subagent` or `run_workflow`, and `text-fix` runs all four text passes directly.
-- **Every specialist seat** under `agents/<seat>.md` (`subagent: true`, `mainAgent: false`, YAML `tools:` lists using verified Antigravity tool names, `effort` and `experimental.cacheTtl` preserved), mapped to Antigravity's Gemini tiers: Opus seats run on `pro`, Sonnet and Haiku seats run on `flash`, and unpinned seats use `inherit`.
+- **Every specialist seat** under `agents/<seat>.md` (`subagent: true`, `mainAgent: false`, YAML `tools:` lists using verified Antigravity tool names, `experimental.cacheTtl` preserved), mapped to Antigravity's Gemini tiers: Opus seats run on `pro`, Sonnet seats on `flash`, Haiku seats on `flash_lite`, and unpinned seats use `inherit`.
 - **kru's hooks** in `hooks.json` under the named `kru` set, routed through one self-contained adapter (`hooks/agy-adapter.sh`). Pass `--no-hooks` to omit `hooks.json` and `hooks/`.
 
 ## What differs from Claude Code
 
-- **No `SubagentStop` event:** Antigravity has no `SubagentStop` hook, so `hooks/log-return.sh` is omitted from `hooks.json`.
-- **Non-decision hook stdout is dropped:** `hooks/agy-adapter.sh` maps `PreToolUse` decisions/overwrites and `Stop` continuations and emits empty stdout on all other hook outputs (including `SessionStart` reminders and `store-sync` status notices) so Antigravity never interprets unmapped JSON or `{}` as a deny.
-- **Unmapped seat tools are dropped from `tools:` allowlists:** `Glob`, `Skill` and `mcp__*` have no Antigravity seat-tool name and are omitted from seat frontmatter so subagent execution never hangs. Seats without a `tools:` line keep every tool.
+- **A seat is its own conversation:** Antigravity has no `SubagentStop` event and runs every hook in a seat's conversation too. The adapter tells the two apart (Antigravity 1.5.22 or later): a seat's `Stop` checks that its report states the look-back line it owes, a seat never hits the gate meant for the lead, and the audit reminder waits for the seats still working.
+- **Hook output is translated:** `hooks/agy-adapter.sh` maps `PreToolUse` decisions/overwrites, `Stop` continuations and `SessionStart` reminders (injected as a system message) and prints nothing for any other output.
+- **No `effort`:** a tier fixes the reasoning effort, so a seat's `effort:` line is dropped.
+- **Unmapped seat tools are dropped from `tools:` allowlists:** `Glob`, `Skill` and `mcp__*` have no Antigravity seat-tool name and are omitted from seat frontmatter so subagent execution never hangs. Seats without a `tools:` line get the standard builder toolset.
 - **Domain-specific skills keep their own vocabulary:** skills whose subject uses matching names (Cloudflare, Claude Code surfaces, Go `rand`) skip tool/field rewrites; `agy/PORTING.md` lists the exact paths.
 
 `agy/PORTING.md` documents the layout, every rewrite rule, the Gemini tier mapping and the hook adapter.

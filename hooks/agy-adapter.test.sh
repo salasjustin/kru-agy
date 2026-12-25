@@ -2,7 +2,7 @@
 # tests for hooks/agy-adapter.sh: payloads shaped like Antigravity's camelCase protojson events
 # (conversationId, hookEventName, transcriptPath, workspacePaths, toolCall.{id,name,args} with
 # run_command / read_file / write_file / invoke_subagent), run through the self-contained adapter
-# into the real hook scripts. Antigravity treats empty stdout as allow and `{}` as deny, so every
+# into the real hook scripts. Antigravity treats empty stdout as no opinion, so every
 # no-opinion case asserts empty stdout as well as exit 0.
 # run: bash hooks/agy-adapter.test.sh
 set -u
@@ -216,10 +216,131 @@ run Stop nudge-audit "$(payload Stop l5 '{"continuationActive":true}')"
 adapter="$here/agy-adapter.sh"; rundir=$root
 report "mutation: without the continuationActive mapping a continuation Stop is nudged" "$(! cmp -s "$mplug/hooks/agy-adapter.sh" "$adapter" && printf '%s' "$out" | jq -e '.decision == "continue"' >/dev/null 2>&1 && echo true || echo false)" "exit $code [$out]"
 
-# --- SessionStart: unmapped output dropped cleanly -----------------------------------------------------
-direct=$(printf '%s' "$(jq -nc --arg c "$cwd" '{session_id:"c1", source:"startup", cwd:$c, hook_event_name:"SessionStart"}')" | env -u KRU_HOME -u KRU_NO_LEAD_GATE HOME="$home" bash "$root/hooks/lead-first.sh" "$root")
+# --- one conversation per seat: identity, the lead's hooks, the return, the held audit -------------------
+seat() { payload "$1" "$2" "$(jq -nc --arg r "$3" --argjson x "${4:-{\}}" '{rootConversationId:$r, lastUserInput:""} + $x')"; } # <event> <seat id> <session> [extra]
+launched() { # <session> <seat> <seat id>: the dispatch, as the lead's PostToolUse reports it
+  run PostToolUse record-seat "$(payload PostToolUse "$1" "$(jq -nc --arg r "$1" --arg t "$2" --arg c "$3" '{rootConversationId:$r, error:"",
+    result:("Created the following subagent:\n{\n  \"conversationId\":  \"" + $c + "\",\n  \"logAbsoluteUri\":  \"file:///x\"\n}"),
+    toolCall:{id:"c1", name:"invoke_subagent", args:{TypeName:$t, Role:"R", Prompt:"p"}}}')")"
+}
+said() { # <file> <brief> <response|>message>...: a seat's transcript in Antigravity's format
+  local f=$1 brief=$2; shift 2
+  { jq -nc --arg b "$brief" '{step_index:0, source:"SYSTEM", type:"SYSTEM_MESSAGE", content:("[Message] content=" + $b)}'
+    for t in "$@"; do
+      case "$t" in
+        '>'*) jq -nc --arg t "${t#>}" '{source:"MODEL", type:"PLANNER_RESPONSE", tool_calls:[{name:"send_message", args:{Recipient:"p", Message:$t}}]}' ;;
+        '!'*) jq -nc --arg t "${t#!}" '{source:"MODEL", type:"GENERIC", content:$t}' ;;
+        *) jq -nc --arg t "$t" '{source:"MODEL", type:"PLANNER_RESPONSE", content:$t}' ;;
+      esac
+    done; } > "$f"
+}
+seat_stop() { # <seat id> <session> <transcript> [continuationActive] [fullyIdle]
+  run Stop log-return "$(seat Stop "$1" "$2" "$(jq -nc --arg t "$3" --argjson a "${4:-false}" --argjson i "${5:-true}" '{transcriptPath:$t, continuationActive:$a, fullyIdle:$i}')")"
+}
+lead_stop() { run Stop nudge-audit "$(payload Stop "$1" "$(jq -nc --arg r "$1" --argjson i "$2" '{rootConversationId:$r, continuationActive:false, fullyIdle:$i}')")"; }
+edit_extra='{"toolCall":{"id":"c1","name":"write_file","args":{"Path":"/tmp/a.txt","Content":"hi"}}}'
+continued() { printf '%s' "$out" | jq -e --arg m "$1" '.decision == "continue" and (.reason | test($m))' >/dev/null 2>&1; }
+tx="$sandbox/seat.jsonl"
+
+prompt q1 "start on the build"
+run PreToolUse require-lead "$(seat PreToolUse q1a q1 "$edit_extra")"
+report "a seat's first call passes the lead gate" "$(silent && echo true || echo false)" "exit $code [$out]"
+run PreToolUse require-lead "$(edit_call q1)"
+report "and leaves the gate armed for its lead" "$(denied 'has not loaded the lead contract' && echo true || echo false)" "exit $code [$out]"
+
+prompt q2 'let us brainstorm: $kru:brainstorm a new cli'
+run PreToolUse brainstorm-guard "$(seat PreToolUse q2a q2 "$edit_extra")"
+report "a seat dispatched from a brainstorm writes nothing either" "$(denied 'brainstorm writes nothing' && echo true || echo false)" "exit $code [$out]"
+
+run PostToolUse record-read "$(seat PostToolUse q3a q3 "$(jq -nc --arg p "$root/skills/lead/SKILL.md" '{toolCall:{id:"c1", name:"read_file", args:{Path:$p}}}')")"
+run PreInvocation record-prompt "$(seat PreInvocation q3a q3 '{"lastUserInput":"$kru:lead"}')"
+prompt q3 "start"
+run PreToolUse require-lead "$(edit_call q3)"
+report "what a seat reads or is told does not load the contract for its lead" "$(denied 'has not loaded the lead contract' && echo true || echo false)" "exit $code [$out]"
+
+ok=true
+for h in setup-nudge lead-first; do run SessionStart "$h" "$(seat SessionStart q4a q4)"; silent || ok=false; done
+report "a seat's start gets no line written for the lead" "$ok" "[$out]"
+
+run PostToolUse log-dispatch "$(tool PostToolUse r1 invoke_subagent '{"TypeName":"web-components-builder","Prompt":"build it","Role":"Builder"}')"
+launched r1 web-components-builder r1a
+report "record-seat prints nothing" "$(silent && echo true || echo false)" "exit $code [$out]"
+lead_stop r1 false
+report "the audit waits while a seat is out" "$(silent && echo true || echo false)" "exit $code [$out]"
+said "$tx" "build it" "SEAT FINAL: wrote it"
+seat_stop r1a r1 "$tx" false false
+report "a seat with a command still running is not judged yet" "$(silent && echo true || echo false)" "exit $code [$out]"
+seat_stop r1a r1 "$tx"
+report "a builder that stops without its Return pass: line is kept running" "$(continued 'Return pass:' && echo true || echo false)" "exit $code [$out]"
+lead_stop r1 false
+report "a seat kept running is still out" "$(silent && echo true || echo false)" "exit $code [$out]"
+seat_stop r1a r1 "$tx" true
+report "one that still stops without it goes into its session's ledger" \
+  "$(silent && tail -1 "$audit/r1.jsonl" | jq -e '.seat == "web-components-builder" and .event == "return" and .return_pass == false' >/dev/null 2>&1 && [ ! -e "$audit/r1a.jsonl" ] && echo true || echo false)" "exit $code [$out] $(tail -1 "$audit/r1.jsonl")"
+lead_stop r1 false
+report "with the seat back, a command the lead left running does not hold the audit" "$(continued 'dispatch audit pending' && echo true || echo false)" "exit $code [$out]"
+
+run PostToolUse log-dispatch "$(tool PostToolUse r2 invoke_subagent '{"TypeName":"web-components-builder","Prompt":"build it","Role":"Builder"}')"
+launched r2 web-components-builder r2a
+lead_stop r2 true
+report "a session gone fully idle is audited even if a seat never reported a stop" "$(continued 'dispatch audit pending' && echo true || echo false)" "exit $code [$out]"
+
+said "$tx" "build it" "SEAT FINAL: wrote it
+Return pass: 1 fixed"
+seat_stop r2a r2 "$tx"
+report "a return that states the line passes" "$(silent && [ "$(wc -l < "$audit/r2.jsonl")" -eq 1 ] && echo true || echo false)" "exit $code [$out]"
+run PreInvocation record-prompt "$(seat PreInvocation r2a r2)"
+run PostToolUse log-dispatch "$(tool PostToolUse r2 invoke_subagent '{"TypeName":"web-components-builder","Prompt":"more","Role":"Builder"}')"
+lead_stop r2 false
+report "a finished seat the lead messages again is out again" "$(silent && echo true || echo false)" "exit $code [$out]"
+
+launched r3 web-components-builder r3a
+said "$tx" "build it" ">wrote it
+Return pass: clean" "sent the report"
+seat_stop r3a r3 "$tx"
+report "a line sent through send_message counts" "$(silent && echo true || echo false)" "exit $code [$out]"
+launched r3 code-reviewer r3b
+said "$tx" "read the diff and end with the Look-back: line" "!a tool result naming Look-back: is not the seat's word" "all good"
+seat_stop r3b r3 "$tx"
+report "a look-back owes its own line, and a tool result naming it does not count" "$(continued 'this is a look-back' && echo true || echo false)" "exit $code [$out]"
+
+launched r1 dispatch-auditor r1b
+said "$tx" "Audit the dispatch ledger" "audit clean"
+seat_stop r1b r1 "$tx"
+report "the auditor's stop removes its session's ledger" "$(silent && [ ! -e "$audit/r1.jsonl" ] && echo true || echo false)" "exit $code [$out]"
+lead_stop r1 true
+report "and the lead then stops in silence" "$(silent && echo true || echo false)" "exit $code [$out]"
+
+seat_stop r9a r9 "$tx"
+report "a seat no dispatch recorded stops in silence" "$(silent && echo true || echo false)" "exit $code [$out]"
+run Stop log-return "$(payload Stop r1 '{"rootConversationId":"r1","fullyIdle":true}')"
+report "the lead's own stop owes no return line" "$(silent && echo true || echo false)" "exit $code [$out]"
+launched '../r4' web-components-builder r4a
+report "a traversal session id stays inside agy-seats/" "$([ -z "$(find "$home" "$sandbox/cwd" -name '*r4*' -not -path '*/agy-seats/*')" ] && [ -n "$(find "$home/.kru/tmp/agy-seats" -name '*r4a')" ] && echo true || echo false)" "$(find "$home" -name '*r4*')"
+
+# --- PreInvocation: once per user turn, though it fires before every model call ------------------------
+agylog="$sandbox/lead.jsonl"
+turn() { # <sid> <prompt> <invocationNum>
+  run PreInvocation record-prompt "$(payload PreInvocation "$1" "$(jq -nc --arg p "$2" --arg t "$agylog" --argjson n "$3" '{lastUserInput:$p, transcriptPath:$t, invocationNum:$n}')")"
+}
+lines() { grep -c '"type":"user"' "$home/.kru/tmp/agy-transcripts/$1.jsonl"; }
+printf '%s\n' '{"step_index":0,"source":"USER_EXPLICIT","type":"USER_INPUT","content":"go"}' > "$agylog"
+turn t1 go 0; turn t1 go 1; turn t1 go 2
+report "a prompt is recorded once however many model calls its turn takes" "$([ "$(lines t1)" = 1 ] && echo true || echo false)" "$(lines t1)"
+turn t1 go 0
+report "a seat's message that wakes the lead does not repeat the prompt" "$([ "$(lines t1)" = 1 ] && echo true || echo false)" "$(lines t1)"
+printf '%s\n' '{"step_index":6,"source":"USER_EXPLICIT","type":"USER_INPUT","content":"go"}' >> "$agylog"
+turn t1 go 0
+report "the same words sent again are a new prompt" "$([ "$(lines t1)" = 2 ] && echo true || echo false)" "$(lines t1)"
+turn t1 "wait" 3
+report "a message sent mid-turn is recorded" "$([ "$(lines t1)" = 3 ] && echo true || echo false)" "$(lines t1)"
+prompt t2 "start"; prompt t2 "start"
+report "with no transcript to read, later calls of a turn add nothing" "$([ "$(lines t2)" = 1 ] && echo true || echo false)" "$(lines t2)"
+
+# --- SessionStart: context reaches the model as an injected system message -----------------------------
 run SessionStart lead-first "$(payload SessionStart c1 '{}')"
-report "lead-first prints context when run bare, and the adapter drops it silently" "$([ -n "$direct" ] && silent && echo true || echo false)" "bare [$direct] adapter [$out] exit $code"
+report "lead-first's context becomes one injected system message and nothing else" "$(printf '%s' "$out" | jq -e --arg r "$root" 'keys == ["injectSteps"] and (.injectSteps | length) == 1
+  and .injectSteps[0].systemMessage.metadata == null and (.injectSteps[0].systemMessage.systemMessage | test("before your first tool call") and contains($r))' >/dev/null 2>&1 && [ "$code" -eq 0 ] && echo true || echo false)" "exit $code [$out]"
 run SessionStart store-sync "$(payload SessionStart d1 '{}')" start
 report "store-sync with no store repo does nothing" "$(silent && [ ! -d "$home/.kru/.git" ] && echo true || echo false)" "exit $code [$out]"
 
@@ -240,6 +361,7 @@ hk exit2quiet 'exit 2'
 hk stopblock 'echo "{\"decision\":\"block\",\"reason\":\"keep going\"}"'
 hk stopblockbare 'echo "{\"decision\":\"block\"}"'
 hk stopother 'echo "{\"systemMessage\":\"synced\"}"'
+hk startboth 'echo "{\"systemMessage\":\"for you\",\"hookSpecificOutput\":{\"additionalContext\":\"for the model\"}}"'
 hk echoroot 'echo "{\"hookSpecificOutput\":{\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"root=${!#} n=$#\"}}"'
 hk stderrok 'echo "a warning" >&2'
 adapter="$plug/hooks/agy-adapter.sh"; rundir=$plug
@@ -270,6 +392,13 @@ run Stop stopblockbare "$stop"
 report "Stop block without reason omits reason" "$(printf '%s' "$out" | jq -e '. == {decision:"continue"}' >/dev/null 2>&1 && [ "$code" -eq 0 ] && echo true || echo false)" "exit $code [$out]"
 run Stop stopother "$stop"
 report "Stop with unmapped output prints nothing" "$(silent && echo true || echo false)" "exit $code [$out]"
+start=$(payload SessionStart x1 '{}')
+run SessionStart stopother "$start"
+report "a start hook's systemMessage is shown to the user and kept from the model" "$(printf '%s' "$out" | jq -e '. == {injectSteps:[{systemMessage:{systemMessage:"", metadata:{user_markdown:"synced"}}}]}' >/dev/null 2>&1 && echo true || echo false)" "exit $code [$out]"
+run SessionStart startboth "$start"
+report "a start hook with both keeps them apart" "$(printf '%s' "$out" | jq -e '. == {injectSteps:[{systemMessage:{systemMessage:"for the model", metadata:{user_markdown:"for you"}}}]}' >/dev/null 2>&1 && echo true || echo false)" "exit $code [$out]"
+run SessionStart emptyjson "$start"
+report "a start hook that prints {} injects nothing" "$(silent && echo true || echo false)" "exit $code [$out]"
 run PreToolUse echoroot "$pre" extra1
 report "dot plugin root expands to absolute plugin path while keeping extra args" "$(printf '%s' "$out" | jq -e --arg r "root=$plug n=2" '.reason == $r' >/dev/null 2>&1 && echo true || echo false)" "exit $code [$out]"
 run PreToolUse stderrok "$pre"
