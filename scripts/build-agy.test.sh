@@ -124,6 +124,12 @@ bigskill() {
 long="$sandbox/a-long-install-path-that-repeats-through-the-body"
 msg=$(bash "$src/scripts/build-agy.sh" --root "$long" "$long" 2>&1); c=$?
 check "a body the install path would push over the cap names that path once" '[ "$c" -eq 0 ] && [ "$(grep -cF "$long" "$long/skills/zz-big/SKILL.md")" = 1 ] && [ "$(grep -cF "<kru>/VERSION" "$long/skills/zz-big/SKILL.md")" = 20 ] && ! grep -qF "<kru>" "$long/skills/tdd/SKILL.md"' "exit $c: $msg"
+own=extra/more.md big='${CLAUDE_PLUGIN_ROOT}'/skills/zz-big
+mkdir -p "$src/skills/zz-big/extra" && printf 'more\n' > "$src/skills/zz-big/$own"
+{ printf -- '---\nname: zz-big\ndescription: a skill for the size test\n---\n'; head -c 23932 /dev/zero | tr '\0' 'a'; printf '\n%s\n' "$big/$own"; } > "$src/skills/zz-big/SKILL.md"
+msg=$(bash "$src/scripts/build-agy.sh" "$sandbox/own" 2>&1); c=$?
+check "a body its own folder's path would push over the cap links that path relative" '[ "$c" -eq 0 ] && grep -qxF "$own" "$sandbox/own/skills/zz-big/SKILL.md" && ! grep -qF "<plugin-root>" "$sandbox/own/skills/zz-big/SKILL.md"' "exit $c: $msg"
+rm -rf "$src/skills/zz-big/extra"
 bigskill 24000
 msg=$(bash "$src/scripts/build-agy.sh" "$sandbox/big24" 2>&1); c=$?
 check "a skill body of exactly 24000 bytes builds" '[ "$c" -eq 0 ] && [ -f "$sandbox/big24/skills/zz-big/SKILL.md" ]' "exit $c: $msg"

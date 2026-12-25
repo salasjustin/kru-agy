@@ -23,7 +23,7 @@ scripts/build-agy.sh --verify                           build and check standard
 
 ## Skills and native orchestration
 
-Every `skills/<name>/` is built and checked against Antigravity's 24,000-byte body cap (`BODY_CAP = 24000`). A skill exceeding the cap fails the build unless temporarily listed in `OVER_CAP`, and a listed skill that fits again fails the build so the exception list shrinks to empty.
+Every `skills/<name>/` is built and checked against Antigravity's 24,000-byte body cap (`BODY_CAP = 24000`). A skill exceeding the cap fails the build unless temporarily listed in `OVER_CAP`, and a listed skill that fits again fails the build so the exception list shrinks to empty. When plugin-directory paths push a body over the cap, the build makes paths into the skill's own folder relative, then names a long install path once as `<kru>`.
 
 Unlike harnesses that stub out `reflect` and `text-fix`, Antigravity runs both natively:
 

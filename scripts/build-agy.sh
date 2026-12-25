@@ -392,9 +392,16 @@ def build_skills(out, root):
         fm = parse_fm(fm_text)
         manual = fm.get("disable-model-invocation", "").lower() == "true"
         body = rewrite(body, root, rel)
-        text = skill_head(fm, manual) + body
-        if root == ROOT_TOKEN and ROOT_TOKEN in text and "install dir" not in text:
-            text = prepend_note(text, ROOT_NOTE)
+        def with_note(body):
+            text = skill_head(fm, manual) + body
+            if root == ROOT_TOKEN and ROOT_TOKEN in text and "install dir" not in text:
+                text = prepend_note(text, ROOT_NOTE)
+            return text
+        text = with_note(body)
+        # over the cap, a path into the skill's own folder goes relative: shorter, and often no root note
+        if len(split_fm(text, rel)[1].encode()) > BODY_CAP:
+            body = body.replace(f"{root}/skills/{sdir.name}/", "")
+            text = with_note(body)
         # a long install path repeated through a body can push it past the cap: name the path once instead
         if root != ROOT_TOKEN and root in body and len(split_fm(text, rel)[1].encode()) > BODY_CAP:
             text = prepend_note(skill_head(fm, manual) + body.replace(root, SHORT_ROOT),
