@@ -56,7 +56,7 @@ Two things about a cloud session worth knowing before the first run:
   { "env": { "CLAUDE_CODE_ENABLE_TODO_TOOLS": "1" } }
   ```
 - **Model access to `claude-opus-5-6`, `claude-sonnet-5-6` and `claude-haiku-5-5`.** Enterprise plans start with the 5.6 models off until an admin turns them on, and Amazon Bedrock's Mantle endpoint doesn't serve them yet. Without them, swap each 5.6 pin back to its alias (`ROSTER.md` → *Model tiers*).
-- **The `chrome-devtools` MCP server**, for the visual and accessibility reviewers only; without it they audit from source.
+- **The `chrome-devtools` MCP server**, for the visual and accessibility reviewers, which audit from source without it, and for designers and UI builders, who use it to look at the frames of a doop canvas.
   ```
   claude mcp add chrome-devtools --scope user -- npx chrome-devtools-mcp@latest --headless=true --screenshotFormat=webp --screenshotMaxWidth=1440
   ```
