@@ -148,7 +148,7 @@ sed -i 's/^OVER_CAP = .*/OVER_CAP = {"tdd"}/' "$src/scripts/build-agy.sh"
 msg=$(bash "$src/scripts/build-agy.sh" "$sandbox/stale" 2>&1); c=$?
 check "a listed skill that fits again fails the build" '[ "$c" -eq 1 ] && printf "%s" "$msg" | grep -q "remove .tdd. from OVER_CAP"' "exit $c: $msg"
 cp "$build" "$src/scripts/build-agy.sh"
-sed -i 's/^The SubagentStop hook (`hooks\/log-return.sh`) removes/The stop hook removes/' "$src/agents/dispatch-auditor.md"
+sed -i 's|^The SubagentStop hook (`hooks/log-return.sh`) removes|The stop hook removes|' "$src/agents/dispatch-auditor.md"
 msg=$(bash "$src/scripts/build-agy.sh" "$sandbox/moved" 2>&1); c=$?
 check "a reworded passage missing upstream stops the build" '[ "$c" -eq 1 ] && printf "%s" "$msg" | grep -q "REWORDS has a passage the source no longer has"' "exit $c: $msg"
 rm -rf "$src"
