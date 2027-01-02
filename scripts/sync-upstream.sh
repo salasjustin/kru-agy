@@ -8,13 +8,14 @@ set -euo pipefail
 finish() {
   local rc=$? issue last body
   if ((rc)); then
-    body=$(printf 'Upstream sha: `%s`\nFailed step: %s\nRelease: %s\nRun: %s' "$SHA" "$step" "$TAG" "$RUN_URL")
+    body=$(printf 'Upstream sha: `%s`\n\nFailed step: %s\n\nRelease: %s\n\nRun: %s' "$SHA" "$step" "$TAG" "$RUN_URL")
     echo "$body" >> "$GITHUB_STEP_SUMMARY"
   else
-    echo "$TAG ($SHA) on main at $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+    printf 'Release: %s\n\nUpstream commit: %s\n\nFork main: %s\n' "$TAG" "$SHA" "$(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
   fi
   [[ $HAS_ISSUES == true ]] || exit "$rc"
 
+  # If issue cleanup fails after a push, the run fails but the release stays on main.
   issue=$(gh issue list --state open --search 'Upstream sync blocked in:title' \
     --json number,title --jq 'map(select(.title == "Upstream sync blocked"))[0].number // empty')
   if ((rc == 0)); then
@@ -22,6 +23,7 @@ finish() {
   elif [[ -z $issue ]]; then
     gh issue create --title 'Upstream sync blocked' --body "$body"
   else
+    # The first report is the issue body. Ignore maintainer replies when checking for duplicates.
     last=$(gh issue view "$issue" --json body,comments \
       --jq '([.comments[].body | select(startswith("Upstream sha: "))] | last) // .body // ""')
     if ! grep -qxF "Upstream sha: \`$SHA\`" <<< "$last" || ! grep -qxF "Failed step: $step" <<< "$last"; then
@@ -44,7 +46,7 @@ git fetch --no-tags https://github.com/ap-justin/kru "refs/tags/$TAG"
 
 step=merge
 if git merge-base --is-ancestor "$SHA" HEAD; then
-  echo "Already on $TAG"
+  echo "main already contains $SHA"
   current=true
 else
   git config user.name 'github-actions[bot]'

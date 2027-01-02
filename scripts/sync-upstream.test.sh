@@ -134,7 +134,7 @@ run
 check "only the verified release lands with Issues off" '[ "$code" = 0 ] && [ ! -s issues ] && [ "$(cat checks)" = verify ] && [ "$(git -C origin rev-parse main^2)" = "$release" ] && [ "$(git -C origin rev-parse main^{tree})" = "$tree" ]'
 landed=$head
 run
-check "repeat skips the merge and checks" '[ "$code" = 0 ] && [ "$head" = "$landed" ] && [ "$(cat checks)" = verify ] && [ ! -s issues ]'
+check "a repeat skips the merge and scripts/verify.sh" '[ "$code" = 0 ] && [ "$head" = "$landed" ] && [ "$(cat checks)" = verify ] && [ ! -s issues ]'
 run HAS_ISSUES=true OPEN_ISSUE=12
 check "current release closes a blocked issue when enabled" '[ "$code" = 0 ] && [ "$head" = "$landed" ] && grep -q "^issue close 12 " issues'
 run TREE="$base"
