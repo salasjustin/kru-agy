@@ -70,12 +70,14 @@ bash scripts/verify.sh                            # run every repo check, includ
 
 ## Keeping up with kru
 
-An hourly workflow (`.github/workflows/sync-upstream.yml`) fetches `ap-justin/kru`'s `main`, merges new commits, runs `scripts/verify.sh` and pushes to `main`. If a merge conflicts or verification fails, it pushes nothing and opens (or updates) an `Upstream sync blocked` issue.
+Each stable [kru release](https://github.com/ap-justin/kru/releases) triggers [sync-upstream](.github/workflows/sync-upstream.yml) through a workflow dispatch. The release process supplies the published tag, its full commit SHA and the tree ID of a verified trial merge. The workflow checks all three, runs `scripts/verify.sh` and pushes to this fork's `main`. Repeating a sync with the same tree leaves the branch unchanged.
 
-To sync by hand:
+A conflict or failed check stops the push. The Actions summary names the failed step. Where GitHub Issues is enabled, the workflow also opens or updates `Upstream sync blocked` and closes it after a successful sync.
+
+To update an existing install from this fork, run these commands on a clean `main` branch in the same installation environment:
 
 ```bash
-git fetch upstream && git merge upstream/main
+git pull --ff-only origin main
 bash scripts/verify.sh && bash scripts/build-agy.sh --install "$HOME"
 ```
 
