@@ -15,7 +15,13 @@ git config --global url."$HOME/source".insteadOf https://github.com/ap-justin/kr
 cat > gh <<'STUB'
 #!/bin/bash
 case "$1 $2" in
-  'release view') echo "$PUBLISHED" ;;
+  'release view')
+    filter=.
+    while (( $# )); do
+      if [[ $1 == --jq ]]; then filter=$2; break; fi
+      shift
+    done
+    jq -nr --argjson release "$METADATA" "\$release | $filter" ;;
   'issue '*)
     echo "$*" >> "$HOME/issues"
     [ "$HAS_ISSUES" = true ] || exit 1
@@ -44,7 +50,16 @@ git commit -qm unreleased
 
 cd ../fork
 mkdir scripts
-echo 'echo verify >> "$HOME/checks"; exit "$VERIFY_EXIT"' > scripts/verify.sh
+cat > scripts/verify.sh <<'VERIFY'
+set -e
+echo verify >> "$HOME/checks"
+case "${CHANGE:-}" in
+  edit) echo edited >> VERSION ;;
+  commit) git commit -qm extra --allow-empty ;;
+esac
+if [[ -n ${CHANGE:-} ]]; then touch "$HOME/verified-$CHANGE"; fi
+exit "$VERIFY_EXIT"
+VERIFY
 git add scripts
 git commit -qm fork
 git clone --bare -q . ../origin
@@ -54,6 +69,7 @@ echo 1.1.0 > VERSION
 git add VERSION
 tree=$(git write-tree)
 cd "$HOME"
+stable='{"tagName":"v1.1.0","isDraft":false,"isPrerelease":false,"publishedAt":"2026-01-01T00:00:00Z"}'
 
 run() {
   local dir
@@ -63,7 +79,7 @@ run() {
   : > summary
   code=0
   (cd "$dir" && env -u CLAUDE_PLUGIN_ROOT -u KRU_HOME -u KRU_PROJECT_STORE \
-    TAG=v1.1.0 SHA="$release" TREE="$tree" HAS_ISSUES=false PUBLISHED=v1.1.0 VERIFY_EXIT=0 \
+    TAG=v1.1.0 SHA="$release" TREE="$tree" HAS_ISSUES=false METADATA="$stable" VERIFY_EXIT=0 \
     "$@" bash "$sync") > log 2>&1 || code=$?
   head=$(git -C "${fixture_remote:-origin}" rev-parse main)
 }
@@ -75,8 +91,10 @@ check() {
   fi
   echo "PASS: $1"
 }
-run PUBLISHED=
-check "unpublished tag stops the sync" '[ "$code" != 0 ] && [ "$head" = "$base" ] && [ ! -e checks ]'
+for state in 'publishedAt=null' 'isDraft=true' 'isPrerelease=true'; do
+  run METADATA="$(jq -c ".$state" <<< "$stable")"
+  check "release with $state stops before verification" '[ "$code" != 0 ] && [ "$head" = "$base" ] && [ ! -e checks ] && grep -q "Failed step: release" summary'
+done
 run SHA="$untagged"
 check "a release tag cannot authorize another commit" '[ "$code" != 0 ] && [ "$head" = "$base" ] && [ ! -e checks ]'
 echo 1.0.1 > fork/VERSION
@@ -88,6 +106,10 @@ run TREE="$base"
 check "a different tree stops the push" '[ "$code" != 0 ] && [ "$head" = "$base" ]'
 run VERIFY_EXIT=1
 check "failed checks stay red and visible with Issues off" '[ "$code" != 0 ] && [ "$head" = "$base" ] && [ ! -s issues ] && grep -q verify summary && grep -q "$RUN_URL" summary'
+for change in edit commit; do
+  run CHANGE="$change"
+  check "an extra $change during verification stops the push" '[ "$code" != 0 ] && [ "$head" = "$base" ] && [ -e "verified-$change" ] && grep -q "Failed step: verify" summary'
+done
 run VERIFY_EXIT=1 HAS_ISSUES=true
 check "a blocked sync reports when Issues is on" '[ "$code" != 0 ] && [ "$head" = "$base" ] && grep -q "^issue create " issues'
 run VERIFY_EXIT=1 HAS_ISSUES=true OPEN_ISSUE=12
@@ -98,6 +120,15 @@ git clone -q origin checked-out
 git -C checked-out config receive.denyCurrentBranch refuse
 fixture_remote=checked-out run
 check "a rejected push fails the run" '[ "$code" != 0 ] && [ "$head" = "$base" ] && grep -q "Failed step: push" summary'
+git clone --bare -q origin moved
+cat > moved/hooks/post-receive <<'HOOK'
+#!/bin/bash
+read -r old new ref
+git update-ref "$ref" "$old" "$new" && touch "$HOME/changed-remote"
+HOOK
+chmod +x moved/hooks/post-receive
+fixture_remote=moved run
+check "main moving after an accepted push fails the run" '[ -e changed-remote ] && [ "$code" != 0 ] && [ "$head" = "$base" ] && grep -q "Failed step: push" summary'
 : > checks
 run
 check "only the verified release lands with Issues off" '[ "$code" = 0 ] && [ ! -s issues ] && [ "$(cat checks)" = verify ] && [ "$(git -C origin rev-parse main^2)" = "$release" ] && [ "$(git -C origin rev-parse main^{tree})" = "$tree" ]'
