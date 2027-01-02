@@ -70,16 +70,20 @@ bash scripts/verify.sh                            # run every repo check, includ
 
 ## Keeping up with kru
 
-An hourly workflow (`.github/workflows/sync-upstream.yml`) fetches `ap-justin/kru`'s `main`, merges new commits, runs `scripts/verify.sh` and pushes to `main`. If a merge conflicts or verification fails, it pushes nothing and opens (or updates) an `Upstream sync blocked` issue.
+For each stable [kru release](https://github.com/ap-justin/kru/releases), the release process starts [sync-upstream](.github/workflows/sync-upstream.yml) with the published tag, its full commit SHA and the tree ID of a verified trial merge. The workflow checks all three, runs `scripts/verify.sh` for a new merge and pushes to this fork's `main`. Repeating a sync with the same release and tree leaves the branch unchanged.
 
-To sync by hand:
+A conflict or failed check stops the push. Check the Actions summary for the failed step, or the run log if setup failed. Where GitHub Issues is enabled, the sync script also opens or updates `Upstream sync blocked` and closes it after a successful sync.
+
+To update, start on a clean `main` branch and run both commands.
 
 ```bash
-git fetch upstream && git merge upstream/main
-bash scripts/verify.sh && bash scripts/build-agy.sh --install "$HOME"
+git pull --ff-only origin main
+bash scripts/verify.sh
 ```
 
-This `README.md` is the one upstream file kept via `.gitattributes` (`merge=ours`; enable once per clone with `git config merge.ours.driver true`). Everything Antigravity-specific lives in `agy/`, `scripts/build-agy*.sh` and `hooks/agy-adapter*`.
+Once both succeed, repeat the [home install](#install) with the original run-scoped `HOME` and hook settings, or rebuild the [hooks-free workspace plugin](#workspace-plugin-hooks-free) at its original staging path.
+
+For manual upstream merges, run `git config merge.ours.driver true` once per clone. This enables the `merge=ours` rule in `.gitattributes` that keeps the fork's README when both sides change it.
 
 ## License
 
